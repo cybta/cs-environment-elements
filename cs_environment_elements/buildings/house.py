@@ -14,7 +14,7 @@ from . import cottage_layout as cl
 from . import cottage_paint
 from . import door_leaf
 from . import fence
-from . import quay
+from . import bridge, quay
 from . import house_layout as hl
 from . import podium
 from ..core import neighborhood_materials as nm
@@ -77,8 +77,10 @@ SECTIONS = [
      "MOD_LATTICE", 4),
     ("QUAY", "Quays", "An old timber quay on piles, straight or T-shaped, with tyres and a ladder",
      "MOD_ARRAY", 5),
+    ("BRIDGE", "Bridges", "A bridge along a Bezier curve: modern concrete (one- or two-way) or old weathered timber",
+     "MOD_CURVE", 6),
 ]
-NOT_BUILDINGS = ("FENCE", "QUAY")      # sections that show their own tools instead of a building
+NOT_BUILDINGS = ("FENCE", "QUAY", "BRIDGE")      # sections that show their own tools instead of a building
 COTTAGE_STYLES = [("TIMBER", "Old Timber", "Weathered bare timber siding under a gambrel roof, on steel piles"),
                   ("PAINTED", "Painted", "Weathered painted boards under an open gable roof, on a brick plinth")]
 VILLA_STYLES = [("MODERN", "Modern", "Flat-roofed box with a carport and a stone bay"),
@@ -135,6 +137,7 @@ class HOUSEGEN_Settings(PropertyGroup):
              "signs, and a shared entrance with a stair up to the rooms behind the tall upper windows"),
             ("FENCE", "Fences", "Not a building: the panel shows the fence tools"),
             ("QUAY", "Quays", "Not a building: the panel shows the quay tools"),
+            ("BRIDGE", "Bridges", "Not a building: the panel shows the bridge tools"),
         ],
         default="HOUSE", update=_type_changed,
     )
@@ -145,6 +148,7 @@ class HOUSEGEN_Settings(PropertyGroup):
     shop: PointerProperty(type=shop_ui.SHOPGEN_Settings)
     fence: PointerProperty(type=fence.FENCEGEN_Settings)
     quay: PointerProperty(type=quay.QUAYGEN_Settings)
+    bridge: PointerProperty(type=bridge.BRIDGEGEN_Settings)
     podium: PointerProperty(type=podium.PODIUM_Settings)
     villa_pitch: FloatProperty(name="Roof Pitch (°)", description="Slope of the gable villa's roof",
                                default=42.0, min=30.0, max=45.0, step=100)
@@ -242,10 +246,17 @@ class HOUSEGEN_Settings(PropertyGroup):
         ],
         default="NEIGHBORHOOD",
     )
+    house_look: EnumProperty(name="Look", default="CLASSIC", description="How a House is finished outside", items=[
+        ("CLASSIC", "Classic", "One facade material and the chosen roof"),
+        ("MODERN", "Modern", "The villas' materials on every side: white render, black stone round the door, "
+         "oak cladding round the upper windows, oak gables; any roof (Random: black metal) (house_modern)"),
+    ])
+    house_terrace: BoolProperty(name="Terrace", default=True,
+                                description="Modern look: a covered terrace (steel roof, oak underneath) on the garden side")
     facade: EnumProperty(name="Facade", items=nm.FACADE_ITEMS, default="RANDOM")
     roof_color: EnumProperty(name="Roof", items=nm.ROOF_ITEMS, default="RANDOM")
     inner_walls: EnumProperty(name="Inner Walls", items=nm.INNER_ITEMS, default="FINISHED",
-                              description="What the walls inside a house or villa are left as")
+                              description="What the walls and ceilings inside a house or villa are left as")
     bath_tiles: BoolProperty(name="Tiled Bathrooms", description="Tile the floor and walls of bathrooms and WCs "
                              "(and the floor of a separate kitchen)", default=True)
     wall_material: EnumProperty(name="Walls", items=MATERIAL_ENUM_ITEMS, default=_default_set("walls"))
@@ -337,6 +348,7 @@ def _pick_materials(s):
             m = nm.house_palette(s.facade, s.roof_color, s.seed, s.bath_tiles)
         if villa or s.building_type == "HOUSE":
             m["wall_in"] = nm.inner_wall(s.inner_walls)
+            m["ceiling"] = m["wall_in"]       # ceilings as the walls: white plaster, or bare concrete with them
             if not s.bath_tiles:
                 m["wall_wet"] = m["wall_in"]
     else:
@@ -466,6 +478,11 @@ def _build(context, s, report, name=None, site=False):
         root["cottage_style"] = s.cottage_style
 
     mats = _pick_materials(s)
+    modern = s.building_type == "HOUSE" and s.house_look == "MODERN" and s.material_style == "NEIGHBORHOOD"
+    if modern:
+        from . import house_modern
+        house_modern.prepare(s, plan, mats)
+    root["house_look"] = "MODERN" if modern else "CLASSIC"
     root["facade"] = mats["wall_out"].name
     root["roof_material"] = mats["roof"].name
 
@@ -595,9 +612,12 @@ def _build(context, s, report, name=None, site=False):
         flat = s.roof_type in ("FLAT", "PARAPET")
         slab_name = f"{name}_Roof" if flat else f"{name}_TopCeiling"
         slab = _paint_by_normal(_boxes_mesh(slab_name, [box], center),
-                                mats["roof_flat"] if flat else mats["ceiling"], mats["ceiling"], mats["wall_out"])
+                                mats["roof_flat"] if flat else mats["ceiling"], mats["ceiling"],
+                                mats.get("slab_edge", mats["wall_out"]))
         _obj(slab_name, slab, coll, root)
         _build_roof(s, plan, top + plan.slab, coll, root, mats, name)
+    if modern and s.house_terrace:
+        house_modern.build_terrace(s, plan, mats, coll, root, name, center)
 
     if site:
         _onto_ground(s, plan, coll, root, name, center, villa, mats)

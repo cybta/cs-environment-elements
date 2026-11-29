@@ -15,6 +15,12 @@ Glass becomes an opaque dark window material (no transparency sorting, no interi
 see). Fences can carry "cards" (see lod_cards): at LOD2/3 their boards and slats are
 swapped for one alpha-cut quad per run.
 
+Stand-ins: a generator can hand over its own far version of a part. A child mesh with lod_to=N
+(custom property) is used only up to LOD N; one with lod_from=N is a stand-in: never shown at LOD0
+(tagged lod=-1) and used from LOD N on (the old wooden bridge: separate boards up to LOD1, one slab with
+a picture of the boards from LOD2). lod_keep=True keeps every part of that mesh at every level, however
+small (a street lamp's head must not leave its pole behind).
+
 Names follow the common engine convention: <root>_LOD1, <root>_LOD2, <root>_LOD3, all
 parented to the root empty; LOD0 objects are tagged lod=0 (custom property).
 """
@@ -190,7 +196,7 @@ def gather(root, objs, spec, soup):
             if n.length > 0.5 and len(seen) < 12 and all(abs(n.dot(q)) < 0.999 for q in seen):
                 seen.append(n)
         sizes = {pid: part_size(pts[pid], nors.get(pid) or [Vector((0, 0, 1))]) for pid in pts}
-        keep = {pid: _keep_part(sizes[pid], spec) for pid in pts}
+        keep = {pid: ob.get("lod_keep") or _keep_part(sizes[pid], spec) for pid in pts}
         slim = {pid: thin_axis(pts[pid], nors[pid]) for pid in pts
                 if spec.get("slim") and nors.get(pid) and sizes[pid][0] < spec["slim"]}
         uvl = me.uv_layers.active.data if me.uv_layers.active else None
@@ -239,6 +245,15 @@ def cull_hidden(soup):
             continue
         c = sum(pts, Vector()) / len(pts)
         samples = [c] + [p + (c - p) * 0.12 for p in pts[:8]]
+        # A long face (a fence's slat or plinth merged into one piece along a whole side, user 2026-11-28) can have
+        # its centre and corners all inside pillars: sample along its length too, about every 0.75 m
+        # (2026-11-29: villa 2's side fence lost its panels and plinth in LOD1).
+        a, b = max(((p, q) for p in pts for q in pts), key=lambda pq: (pq[0] - pq[1]).length)
+        span = (a - b).length
+        if span > 1.5:
+            a, b = a + (c - a) * 0.12, b + (c - b) * 0.12
+            k = min(64, int(span / 0.75))
+            samples += [a.lerp(b, (i + 0.5) / k) for i in range(k)]
         t1 = n.orthogonal().normalized()
         t2 = n.cross(t1)
         dirs = [n] + [(n + t * TILT).normalized() for t in (t1, -t1, t2, -t2)]
@@ -343,9 +358,14 @@ def build(root, levels=(1, 2, 3)):
     from . import lod_cards
 
     clear(root)
-    src = lod0_objects(root)
+    # The generators move parts just before this (a house is lifted by its ground_lift through the objects'
+    # locations): bring every matrix_world up to date first, or the LODs are made from where the parts were
+    # (user, 2026-11-28: "LODs are changing position on the Z axis" - 0.2 m low)
+    bpy.context.view_layer.update()
+    stand_ins = [o for o in root.children_recursive if o.type == "MESH" and o.get("lod_from")]
     for o in root.children_recursive:
-        o["lod"] = 0
+        o["lod"] = -1 if o in stand_ins else 0
+    src = lod0_objects(root)
     home = root.users_collection[0] if root.users_collection else bpy.context.scene.collection
     coll = bpy.data.collections.new(f"{root.name} LODs")
     coll["roomgen_lod"] = True
@@ -360,7 +380,8 @@ def build(root, levels=(1, 2, 3)):
         spec["cards"] = spec["cards"] and bool(cards)
         spec["slim"] = spec["slim"] if cards else 0.0      # fences (they have cards); buildings keep their edges
         soup = Soup()
-        gather(root, src, spec, soup)
+        objs = [o for o in src if o.get("lod_to", 99) >= lv] + [o for o in stand_ins if o["lod_from"] <= lv]
+        gather(root, objs, spec, soup)
         faces = cull_hidden(soup)
         if spec["cards"]:
             first = len(soup.faces)
@@ -404,7 +425,7 @@ def roots(context, everything=False):
 
     def generated(o):
         return o.type == "EMPTY" and o.parent is None and any(
-            c.get("roomgen") or c.get("roomgen_fence") for c in o.users_collection)
+            c.get("roomgen") or c.get("roomgen_fence") or c.get("roomgen_bridge") for c in o.users_collection)
 
     if everything:
         return [o for o in context.scene.objects if generated(o)]

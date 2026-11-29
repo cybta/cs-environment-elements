@@ -44,7 +44,8 @@ def _grow(m, n):
 
 
 class FlatGround:
-    def __init__(self, terrain, plan):
+    def __init__(self, terrain, plan, level=None):
+        """level: keep this height (m) instead of the median (east_villa_fences.py keeps the scene's level)."""
         self.t = terrain
         polys = [np.array(L["outline"], float) for L in plan["lots"]] + \
                 [np.array(p["outline"], float) for p in plan["parking"]]
@@ -62,7 +63,7 @@ class FlatGround:
         area = np.zeros(len(P), bool)
         for poly in polys:
             area |= inside(P, poly)
-        self.level = float(np.median(h0[area]))
+        self.level = float(np.median(h0[area])) if level is None else float(level)
         half = plan["road_width_m"] / 2
         da = _nearest(P, _segments(plan["roads"]))[0]
         dw = _nearest(P, _segments([r for r, w in zip(plan["roads"], plan["road_sidewalks"]) if w]))[0]

@@ -95,6 +95,7 @@ class Parts:
             self.verts.append(tuple(center + a * s[0] * half[0] + b * s[1] * half[1] + c * s[2] * half[2]))
         idx = {s: base + n for n, s in enumerate(signs)}
 
+        slat_u = self.rng.random() if uv == "slat" else 0.0
         u0, u1, v0, v1 = self.rng.choice(STRIPS)
         span = (v1 - v0) * _IMG_H / _IMG_W / max(W, 1e-4)  # U units per metre at true aspect
         du = min(L * span, u1 - u0)
@@ -124,6 +125,10 @@ class Parts:
                 if uv == "metric":
                     nrm = axes[axis] * sign
                     self.uvs.append([metric_uv(Vector(self.verts[idx[s]]), nrm) for s in ring])
+                elif uv == "block":
+                    self.uvs.append([block_uv(s, axis, axes, (L, W, T)) for s in ring])
+                elif uv == "slat":
+                    self.uvs.append([slat_uv(s, axis, (L, W, T), slat_u) for s in ring])
                 else:
                     self.uvs.append([uv_of(s, axis) for s in ring])
                 o = self._wear_origin(center)
@@ -175,6 +180,48 @@ class Parts:
             poly.material_index = m
         me.update()
         return me
+
+
+BLOCK_L, BLOCK_H = 1.2, 0.62     # concrete blocks: plinth piece length, pillar course height
+SLAT_REPEAT = 1.78               # m of slat per repeat of fence_slat_*_diff (tools/make_fence_textures.py)
+
+
+def block_uv(s, axis, axes, size):
+    """UVs on core/assets/neighborhood/fence_block_* (one block per UV unit, the joint on its edges),
+    so the joints are texture, not geometry. s: the corner's signs, axis: the face's normal axis.
+    A pillar (taller than long) gets courses up its sides; a plinth gets ~1.2 m blocks along it.
+    Spans without joints are kept inside the tile (0.06..0.94) so no edge line shows."""
+    t = [(s[i] + 1) / 2 for i in range(3)]                  # 0..1 along each box axis
+    up = max(range(3), key=lambda i: abs(axes[i].z))
+    horiz = [i for i in range(3) if i != up]
+    long_h = max(horiz, key=lambda i: size[i])
+    inner = lambda f: 0.06 + 0.88 * f                       # noqa: E731
+    vt = t[up] if axes[up].z >= 0 else 1 - t[up]            # 0 at the bottom
+    if size[up] >= size[long_h]:                            # pillar: courses up the sides, no vertical joint
+        courses = max(2, round((size[up] - 0.15) / BLOCK_H))
+        if axis == up:
+            return inner(t[horiz[0]]), inner(t[horiz[1]])
+        across = next(i for i in horiz if i != axis)
+        return inner(t[across]), vt * courses
+    pieces = max(1, round(size[long_h] / BLOCK_L))         # plinth: blocks along it, no level joint
+    short_h = next(i for i in horiz if i != long_h)
+    if axis == long_h:                                      # end
+        return inner(t[short_h]), 0.03 + 0.94 * vt
+    v = 0.03 + 0.94 * vt if axis == short_h else inner(t[short_h])
+    return t[long_h] * pieces, v
+
+
+def slat_uv(s, axis, size, u_off):
+    """UVs on fence_slat_*_diff, which repeats along U: the grain runs the slat's whole length at its true
+    scale (a slat can be a whole side long). Broad faces take the board's width, edges a sliver of it."""
+    L, W, T = size
+    ta, tb, tc = ((s[i] + 1) / 2 for i in range(3))
+    u = u_off + ta * L / SLAT_REPEAT
+    if axis == 2:
+        return u, tb
+    if axis == 1:
+        return u, tc * min(T / max(W, 1e-4), 1.0)
+    return u_off + tb * W / SLAT_REPEAT, tc * 0.3
 
 
 def _normal(corners):

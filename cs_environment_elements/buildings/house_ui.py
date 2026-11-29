@@ -14,7 +14,7 @@ from . import cottage_layout as cl
 from . import cottage_paint
 from . import fence
 from . import podium
-from . import quay
+from . import bridge, quay
 from . import shop_ui
 from . import villa_layout as vl
 from .house import NOT_BUILDINGS, _build
@@ -75,6 +75,8 @@ class HOUSEGEN_OT_generate(Operator):
             return bpy.ops.fence_gen.generate()
         if s.building_type == "QUAY":
             return bpy.ops.quay_gen.generate()
+        if s.building_type == "BRIDGE":
+            return bpy.ops.bridge_gen.generate()
         return _run(self, context, naming.next_name(name_prefix(s)))
 
 
@@ -161,6 +163,9 @@ class HOUSEGEN_PT_panel(Panel):
             return
         if s.building_type == "QUAY":
             quay.draw(layout, context)
+            return
+        if s.building_type == "BRIDGE":
+            bridge.draw(layout, context)
             return
 
         presets = {
@@ -277,10 +282,16 @@ class HOUSEGEN_PT_panel(Panel):
             cottage_paint.draw(mbox, s)
             mbox.prop(s, "bath_tiles")
         elif s.material_style == "NEIGHBORHOOD":
-            mcol.prop(s, "facade")
+            modern = s.building_type == "HOUSE" and s.house_look == "MODERN"
+            if s.building_type == "HOUSE":
+                mbox.row().prop(s, "house_look", expand=True)
+                if modern:
+                    mbox.prop(s, "house_terrace")
+            if not modern:          # the modern look brings its own facade (the roof stays the panel's)
+                mcol.prop(s, "facade")
             if s.building_type in ("VILLA_GABLE", "VILLA_MEDITERRANEAN") or (
                     not (villa or shops) and s.roof_type in ("GABLE", "HIP", "SHED")):
-                mcol.prop(s, "roof_color")
+                mcol.prop(s, "roof_color", text="Roof (Random: black metal)" if modern else "Roof")
             if villa or s.building_type == "HOUSE":
                 mcol.prop(s, "inner_walls")
             mbox.prop(s, "bath_tiles")

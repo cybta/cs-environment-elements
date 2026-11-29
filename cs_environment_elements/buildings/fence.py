@@ -16,6 +16,7 @@ from mathutils import Vector
 from mathutils.geometry import intersect_line_plane
 
 from . import fence_build as fb
+from . import fence_edit
 from . import fence_paint as fpaint
 
 
@@ -40,6 +41,10 @@ class FENCEGEN_Settings(PropertyGroup):
     shared_posts: BoolProperty(name="Posts at Shared Ends", default=False,
                                description="Put our own posts at the ends of a shared side. Off: the neighbour's "
                                            "fence has posts there already (two would overlap)")
+    no_end_posts: StringProperty(name="No Posts at Points", default="",
+                                 description="Open ends that stand on a neighbour's post or pillar, e.g. '1' or '1, 7' "
+                                             "(point numbers as listed above): this fence puts none of its own there, "
+                                             "so two fences never double a pillar")
     seed: IntProperty(name="Seed", default=1, min=0, description="Which planks each board uses")
     height: FloatProperty(name="Height (m)", default=1.8, min=0.6, max=3.0, step=10)
     board_width: FloatProperty(name="Board Width (m)", default=0.13, min=0.06, max=0.3, step=1)
@@ -78,7 +83,7 @@ class FENCEGEN_Settings(PropertyGroup):
         ("RENDER", "White Render", "Smooth white rendered pillars and plinth"),
     ])
     pillar_size: FloatProperty(name="Pillar Size (m)", default=0.4, min=0.2, max=0.7, step=5)
-    bay: FloatProperty(name="Panel Width (m)", default=3.0, min=1.2, max=4.0, step=10,
+    bay: FloatProperty(name="Panel Width (m)", default=3.0, min=1.2, max=5.0, step=10,
                        description="Longest a panel gets between two pillars or posts")
     infill: EnumProperty(name="Slats", default="METAL", items=[
         ("METAL", "Black Metal", "Anthracite aluminium slats"),
@@ -87,28 +92,37 @@ class FENCEGEN_Settings(PropertyGroup):
     ])
     slat_h: FloatProperty(name="Slat Height (m)", default=0.1, min=0.04, max=0.25, step=1)
     slat_gap: FloatProperty(name="Slat Gap (m)", default=0.02, min=0.005, max=0.1, step=0.5)
-    mailbox: BoolProperty(name="Mailbox Pillar", default=True,
+    mailbox: BoolProperty(update=fence_edit.on_live, name="Mailbox Pillar", default=True,
                           description="A wide concrete pillar beside the door with the house number, "
                                       "a letterbox slot and an intercom")
-    mailbox_side: EnumProperty(name="Mailbox Side", default="RIGHT", items=[
+    mailbox_side: EnumProperty(update=fence_edit.on_live, name="Mailbox Side", default="RIGHT", items=[
         ("LEFT", "Left", "Towards the side's first point"), ("RIGHT", "Right", "Towards the side's last point")])
-    house_number: StringProperty(name="Number", default="15")
+    house_number: StringProperty(update=fence_edit.on_live, name="Number", default="15")
 
-    door: BoolProperty(name="Door", default=True, description="A wicket door for people")
-    door_side: IntProperty(name="Side", default=1, min=1, description="Side n runs from point n to point n+1")
-    door_pos: FloatProperty(name="Position", default=0.3, min=0.0, max=1.0, subtype="FACTOR",
+    live: BoolProperty(name="Live Update", default=False,
+                       description="Moving the door or gate rebuilds the fence being edited at once (Edit This Fence)")
+    door: BoolProperty(update=fence_edit.on_live, name="Door", default=True, description="A wicket door for people")
+    door_side: IntProperty(update=fence_edit.on_live,
+                           name="Side", default=1, min=1, description="Side n runs from point n to point n+1")
+    door_pos: FloatProperty(update=fence_edit.on_live,
+                            name="Position", default=0.3, min=0.0, max=1.0, subtype="FACTOR",
                             description="Where along the side (0 = its first point, 1 = its last)")
-    door_width: FloatProperty(name="Width (m)", default=1.0, min=0.6, max=1.6, step=5)
-    door_hinge: EnumProperty(name="Hinge", items=[("LEFT", "Left", "Hinged on the side nearer the first point"),
+    door_width: FloatProperty(update=fence_edit.on_live, name="Width (m)", default=1.0, min=0.6, max=1.6, step=5)
+    door_hinge: EnumProperty(update=fence_edit.on_live,
+                             name="Hinge", items=[("LEFT", "Left", "Hinged on the side nearer the first point"),
                                                   ("RIGHT", "Right", "Hinged on the side nearer the last point")],
                              default="LEFT")
 
-    gate: BoolProperty(name="Parking Gate", default=True, description="A wide gate for a car")
-    gate_side: IntProperty(name="Side", default=1, min=1, description="Side n runs from point n to point n+1")
-    gate_pos: FloatProperty(name="Position", default=0.65, min=0.0, max=1.0, subtype="FACTOR",
+    gate: BoolProperty(update=fence_edit.on_live,
+                       name="Parking Gate", default=True, description="A wide gate for a car")
+    gate_side: IntProperty(update=fence_edit.on_live,
+                           name="Side", default=1, min=1, description="Side n runs from point n to point n+1")
+    gate_pos: FloatProperty(update=fence_edit.on_live,
+                            name="Position", default=0.65, min=0.0, max=1.0, subtype="FACTOR",
                             description="Where along the side (0 = its first point, 1 = its last)")
-    gate_width: FloatProperty(name="Width (m)", default=3.6, min=2.4, max=6.0, step=10)
-    gate_leaves: IntProperty(name="Leaves", default=2, min=1, max=2, description="One wide leaf or a pair")
+    gate_width: FloatProperty(update=fence_edit.on_live, name="Width (m)", default=3.6, min=2.4, max=6.0, step=10)
+    gate_leaves: IntProperty(update=fence_edit.on_live,
+                             name="Leaves", default=2, min=1, max=2, description="One wide leaf or a pair")
 
 
 def _settings(context):
@@ -341,9 +355,8 @@ class FENCEGEN_OT_generate(Operator):
             return {"CANCELLED"}
         from ..core import naming
         prefix = naming.slug("fence", "modern" if g.style == "MODERN" else "old")
-        old = next((c for c in bpy.data.collections if c.get("roomgen_fence") == ob.name), None)
-        name = naming.keep_or_next(old.name, prefix) if old else naming.next_name(prefix)
-        coll, warnings = fb.build(context, g, ob, chains, name=name)
+        root = fence_edit.root_for_outline(ob)         # this outline's fence: rebuilt in place, same name
+        coll, warnings = fb.build(context, g, ob, chains, name=None if root else naming.next_name(prefix), root=root)
         for o in coll.objects:
             o["roomgen_fence_part"] = True
         from . import lod_ui
@@ -351,6 +364,39 @@ class FENCEGEN_OT_generate(Operator):
         total = sum(s[3] for s in fb.sides(chains))
         msg = f"{coll.name}: {total:.1f} m, {len(fb.sides(chains))} side(s)"
         self.report({"WARNING"} if warnings else {"INFO"}, msg + (" — " + "; ".join(warnings) if warnings else ""))
+        return {"FINISHED"}
+
+
+class FENCEGEN_OT_merge(Operator):
+    bl_idname = "fence_gen.merge"
+    bl_label = "Merge Straight Runs"
+    bl_description = ("Low-poly fences built before (selected; new ones get it anyway): slats, frame tubes, rails "
+                      "and plinths on one straight line become one piece through the posts, stacked pillar blocks "
+                      "one box, and a modern fence's concrete / timber move to the low-poly materials (joints in "
+                      "the texture, wood repeating along the slat)")
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import fence_merge
+        roots = set()
+        for ob in context.selected_objects:
+            while ob.parent is not None:
+                ob = ob.parent
+            roots.add(ob)
+        before = after = 0
+        for root in roots:
+            for ob in [root, *root.children_recursive]:
+                if ob.type == "MESH" and ob.parent is not None and ob.get("lod", 0) == 0:   # fence + leaves
+                    fence_merge.upgrade_materials(ob.data)
+                    b, a = fence_merge.merge_mesh(ob.data)
+                    before, after = before + b, after + a
+            if any(o.get("lod", 0) > 0 for o in root.children_recursive):   # LODs from the old mesh: redo
+                from . import lod
+                lod.build(root)
+        if not before:
+            self.report({"WARNING"}, "Select a fence (any of its parts) first")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{before} -> {after} faces")
         return {"FINISHED"}
 
 
@@ -372,6 +418,7 @@ class FENCEGEN_OT_randomize(Operator):
 
 def draw(layout, context):
     g = _settings(context)
+    fence_edit.draw(layout, context, g)
     layout.row(align=True).prop(g, "style", expand=True)
     box = layout.box()
     box.label(text="Outline", icon="CURVE_PATH")
@@ -402,6 +449,7 @@ def draw(layout, context):
     row.operator("fence_gen.fence_selected", icon="EDGESEL")
     if g.skip_sides.strip():
         box.prop(g, "shared_posts")
+    box.prop(g, "no_end_posts")
 
     box = layout.box()
     if g.style == "MODERN":
@@ -461,6 +509,7 @@ def draw(layout, context):
     big = layout.row()
     big.scale_y = 1.6
     big.operator("fence_gen.generate", icon="MOD_LATTICE")
+    layout.operator("fence_gen.merge", icon="AUTOMERGE_ON")
 
 
 classes = (
@@ -471,7 +520,9 @@ classes = (
     FENCEGEN_OT_fence_selected,
     FENCEGEN_OT_generate,
     FENCEGEN_OT_randomize,
+    FENCEGEN_OT_merge,
     fpaint.FENCEGEN_OT_random_paint,
+    *fence_edit.classes,
 )
 
 
@@ -481,5 +532,7 @@ def register():
 
 
 def unregister():
+    if bpy.app.timers.is_registered(fence_edit._lod_timer):
+        bpy.app.timers.unregister(fence_edit._lod_timer)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

@@ -153,11 +153,17 @@ class FenceBuilder:
         gp = self.g.post_size * 1.4
         return gp, gp
 
+    def corner_post(self):
+        """Width of the post at a side's ends (a gate at a corner hangs on it)."""
+        return self.g.post_size
+
     # -- per chain -------------------------------------------------------
     def build(self, openings):
         side_no = 0
         offs = self.ext_offsets()
-        for pts, closed, _ in self.chains:
+        # open ends that stand on a neighbour's post: no post of our own (no doubled / flickering pillars)
+        no_post = set(shared_sides(getattr(self.g, "no_end_posts", "")))
+        for pts, closed, ids in self.chains:
             n = len(pts)
             segs = [(pts[i], pts[(i + 1) % n]) for i in range(n if closed else n - 1)]
             if not segs:
@@ -192,9 +198,12 @@ class FenceBuilder:
                 # the post there is the neighbour's unless shared_posts asks for our own.
                 before, after = skipped(i - 1), skipped(i + 1)
                 e = [zero if before else ext[i][0], zero if after else ext[i][1]]
-                first = (i == 0 and not closed and not before) or (before and self.g.shared_posts)
-                self._side(a, b, dirs[i], norms[i], e, openings.get(side_no + i, []),
-                           first, not after or self.g.shared_posts)
+                first = (i == 0 and not closed and not before and ids[0] + 1 not in no_post) or \
+                    (before and self.g.shared_posts)
+                last = not after or self.g.shared_posts
+                if not closed and i == m - 1 and ids[-1] + 1 in no_post:
+                    last = False
+                self._side(a, b, dirs[i], norms[i], e, openings.get(side_no + i, []), first, last)
             side_no += m
         return self
 
@@ -214,13 +223,26 @@ class FenceBuilder:
         are set side by side on one shared post (the wider of the two, so a mailbox pillar
         ends up between the door and the gate); post left = 0 marks the shared one."""
         spans = []                                          # [kind, centre, width, post left, post right]
+        corner = self.corner_post() / 2
         for kind, pos, width in sorted(opens, key=lambda o: o[1]):
             wl, wr = self.opening_posts(kind)
             lo, hi = width / 2 + wl + 0.15, L - width / 2 - wr - 0.15
+            c = pos * L
+            # An opening wanted right at a corner hangs on the corner's post instead of a post of its own
+            # squeezed in beside it (two pillars side by side). Not where its post is the mailbox pillar.
+            if (kind == "GATE" or wl <= corner * 2 + 1e-6) and c < lo and c < (lo + width / 2 + corner) / 2:
+                c, wl, lo = width / 2 + corner, 0.0, width / 2 + corner
+            elif (kind == "GATE" or wr <= corner * 2 + 1e-6) and c > hi and c > (hi + L - width / 2 - corner) / 2:
+                c, wr, hi = L - width / 2 - corner, 0.0, L - width / 2 - corner
+            # A gate at a corner of a side too short for a panel beside it (user, 2026-11-29: gates on the
+            # lots' corners) spans corner pillar to corner pillar, not a sliver of fence and a doubled pillar.
+            if kind == "GATE" and 0.0 in (wl, wr) and L - 2 * corner - width < max(wl, wr) + self.MIN_RUN:
+                width = L - 2 * corner
+                c, wl, wr, lo, hi = L / 2, 0.0, 0.0, L / 2, L / 2
             if hi < lo:
                 self.warnings.append(f"side too short for the {kind.lower()} ({L:.1f} m)")
                 continue
-            c = min(max(pos * L, lo), hi)
+            c = min(max(c, lo), hi)
             if spans:
                 prev = spans[-1]
                 prev_end = prev[1] + prev[2] / 2 + prev[4]      # outer face of its right post
@@ -376,9 +398,23 @@ def _delete_coll(coll):
     _delete_collection(coll)
 
 
-def build(context, g, outline, chains, name=None):
+def _clear_root(root):
+    """Empty a fence root for a rebuild in place: its LODs and parts go, the root and its collection stay."""
+    from . import lod
+    lod.clear(root)
+    for ob in list(root.children_recursive):
+        data = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if isinstance(data, bpy.types.Mesh) and data.users == 0:
+            bpy.data.meshes.remove(data)
+
+
+def build(context, g, outline, chains, name=None, root=None):
     """(Re)build the fence for `outline` in its own collection -> (collection, warnings).
-    The outline's previous fence is replaced. `name` defaults to '<outline> Fence'."""
+    The outline's previous fence is replaced. `name` defaults to '<outline> Fence'.
+    With `root` (an existing fence's root empty) the fence is rebuilt in place instead: same root, name and
+    collection (wherever that sits in the scene), new parts. The settings are kept on the root
+    (fence_edit.store) so the fence can be edited again later."""
     from .fence_modern import ModernBuilder
 
     rng = random.Random(g.seed)
@@ -402,18 +438,24 @@ def build(context, g, outline, chains, name=None):
     fb = cls(g, chains, rng).build(openings)
     warnings += fb.warnings
 
-    name = name or f"{outline.name} Fence"
-    for old in [c for c in bpy.data.collections
-                if c.get("roomgen_fence") == outline.name or (c.name == name and c.get("roomgen_fence"))]:
-        _delete_coll(old)
-    coll = bpy.data.collections.new(name)
-    coll["roomgen_fence"] = outline.name
-    context.scene.collection.children.link(coll)
-
     mats = fb.materials()
-    root = bpy.data.objects.new(name, None)
-    root.empty_display_type = "PLAIN_AXES"
-    coll.objects.link(root)
+    if root is not None:
+        name = root.name
+        coll = root.users_collection[0]
+        _clear_root(root)
+    else:
+        name = name or f"{outline.name} Fence"
+        for old in [c for c in bpy.data.collections
+                    if c.get("roomgen_fence") == outline.name or (c.name == name and c.get("roomgen_fence"))]:
+            _delete_coll(old)
+        coll = bpy.data.collections.new(name)
+        coll["roomgen_fence"] = outline.name
+        context.scene.collection.children.link(coll)
+        root = bpy.data.objects.new(name, None)
+        root.empty_display_type = "PLAIN_AXES"
+        coll.objects.link(root)
+    from . import fence_edit
+    fence_edit.store(root, g, outline)
 
     def obj(label, parts, matrix=None):
         me = parts.mesh(f"{name}_{label}")
@@ -422,15 +464,19 @@ def build(context, g, outline, chains, name=None):
         ob = bpy.data.objects.new(f"{name}_{label}", me)
         coll.objects.link(ob)
         ob.parent = root
+        ob.matrix_parent_inverse = root.matrix_world.inverted()   # parts are built in world space
+        ob["roomgen_fence_part"] = True
         if matrix is not None:
             ob.matrix_world = matrix
         return ob
 
-    obj("Fence", fb.parts)
+    from . import fence_merge
+    fence_merge.merge_mesh(obj("Fence", fb.parts).data, g.seed)   # straight runs as one piece through the posts
     lod_cards.store(root, fb.cards, mats)
     for label, parts, matrix in fb.leaves:
         leaf = obj(label, parts, matrix)
         leaf["hinge"] = "Z"                      # swing about local Z to open
+        fence_merge.merge_mesh(leaf.data, g.seed)
     if cls is FenceBuilder:                      # old wood: its paint, on every mesh (LODs get it too)
         from . import fence_paint
         fence_paint.apply(root, fence_paint.rgba(g))

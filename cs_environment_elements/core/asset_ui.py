@@ -70,11 +70,25 @@ def _settings_class(cat):
         if items:
             self.piece = items[0].key
 
+    def variant_items(self, context):
+        item = cat.find(self.kind, self.style, self.piece)
+        key = (cat.section, "variants", item.key if item else "")
+        if key not in _ENUM_CACHE:
+            _ENUM_CACHE[key] = [(k, label, label) for k, label, _o in (item.variants if item else [])]                 or [("NONE", "(none)", "")]
+        return _ENUM_CACHE[key]
+
+    def reset_variant(self, context):
+        item = cat.find(self.kind, self.style, self.piece)
+        if item and item.variants:
+            self.variant = item.variants[0][0]
+
     kinds = [(k, label, f"{label}", icon, i) for i, (k, label, icon, _s) in enumerate(cat.kinds)]
     ann = {
         "kind": EnumProperty(name="Type", items=kinds, update=reset_piece),
         "style": EnumProperty(name="Style", items=STYLES, default="OLD", update=reset_piece),
-        "piece": EnumProperty(name="Piece", items=piece_items),
+        "piece": EnumProperty(name="Piece", items=piece_items, update=reset_variant),
+        "variant": EnumProperty(name="Variant", items=variant_items,
+                                description="Which version of the piece (e.g. its roof material)"),
         "rotation": FloatProperty(name="Rotation", subtype="ANGLE", default=0.0,
                                   description="Turn the piece round the cursor"),
         "extra": BoolProperty(name="Attachment", default=False,
@@ -104,12 +118,14 @@ def _panel_class(cat):
             item = cat.find(st.kind, st.style, st.piece)
             if item and item.note:
                 layout.label(text=item.note, icon="INFO")
+            if item and item.variants:
+                layout.prop(st, "variant", text=item.variant_label)
             if item and item.extra:
                 layout.prop(st, "extra", text=item.extra.label)
             layout.prop(st, "rotation")
             big = layout.row()
             big.scale_y = 1.5
-            text = f"Add {naming.next_name(item.name)}" if item else "Add at Cursor"
+            text = f"Add {naming.next_name(item.pick(st.variant).name)}" if item else "Add at Cursor"
             op = big.operator("cs_env.add_asset", text=text, icon="ADD")
             op.section, op.every = cat.section, False
         box = layout.box()
@@ -157,7 +173,7 @@ class CSENV_OT_add_asset(Operator):
             items = cat.every(style)
         else:
             item = cat.find(st.kind, st.style, st.piece)
-            items = [item] if item else []
+            items = [item.pick(st.variant)] if item else []
         if not items:
             self.report({"WARNING"}, "Nothing to add for this choice")
             return {"CANCELLED"}

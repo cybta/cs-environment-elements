@@ -1,0 +1,86 @@
+"""Exports the valley's quarters to the game from the per-building files (split_valley.py). System Python:
+
+    python export_valley.py [east|west|all] [building name ...]
+
+east / west / all (default all): every building file of that side, then its road and env file (which also writes
+placements.json). Building names: only those buildings (and no road file), e.g. after fixing one house:
+    python export_valley.py east villa-mediterranean-1
+
+Game side (carpentry simulator/data/models/valley):
+  <side>/houses/<name>.gltf + .bin   one per building (at the origin), export_house.py
+  <side>/env.gltf + .bin             fences, ground, street props, export_env.py
+  <side>/placements.json             where each building stands
+  textures/                          the pictures, SHARED by every file (one copy in graphics memory)
+<side> is east / west. Every picture written is checked: a file the run already wrote with other bytes under the
+same name is reported (two different pictures with one name would overwrite each other).
+"""
+import hashlib
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLENDER = os.environ.get("BLENDER", r"C:/Program Files/Blender Foundation/Blender 4.4/blender.exe")
+VALLEY = os.environ.get("CS_VALLEY", r"C:/cybta/carpentry simulator/ref/3D Models/houses/valey")
+GAME = os.environ.get("CS_GAME", r"C:/cybta/carpentry simulator/data/models/valley")
+SIDES = {
+    "east": ("East Side", ["houses", "shops", "Villas"], "East Side Road and env.blend"),
+    "west": ("West Side (old neighborhood)", ["houses"], "West Side Road and env.blend"),
+}
+TEX = os.path.join(GAME, "textures")
+
+
+def hashes():
+    out = {}
+    if os.path.isdir(TEX):
+        for f in os.listdir(TEX):
+            p = os.path.join(TEX, f)
+            if os.path.isfile(p) and not f.endswith(".import"):
+                out[f] = hashlib.md5(open(p, "rb").read()).hexdigest()
+    return out
+
+
+def run(blend, script, args, label, written):
+    before = hashes()
+    t = time.time()
+    res = subprocess.run([BLENDER, "-b", "--factory-startup", blend, "--python", os.path.join(HERE, script), "--"]
+                         + args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [ln for ln in res.stdout.splitlines() + res.stderr.splitlines()
+             if ln.startswith("EXPORTED") or "Error" in ln or "Traceback" in ln]
+    print("%-28s %4.0f s  %s" % (label, time.time() - t, " | ".join(lines[-3:]) or "(no output!)"))
+    after = hashes()
+    for f, h in after.items():
+        if f in written and written[f][0] != h:
+            print("   !! texture %s rewritten with OTHER content (first by %s)" % (f, written[f][1]))
+        if before.get(f) != h or f not in written:
+            written.setdefault(f, (h, label))
+    return res.returncode == 0
+
+
+def main(argv):
+    which = argv[0] if argv and argv[0] in ("east", "west", "all") else "all"
+    only = set(argv[1:] if argv and argv[0] in ("east", "west", "all") else argv)
+    written, ok = {}, True
+    for side in (["east", "west"] if which == "all" else [which]):
+        folder, groups, road = SIDES[side]
+        base = os.path.join(VALLEY, folder)
+        out = os.path.join(GAME, side)
+        for g in groups:
+            d = os.path.join(base, g)
+            for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                name, ext = os.path.splitext(f)
+                if ext != ".blend" or (only and name not in only):
+                    continue
+                ok &= run(os.path.join(d, f), "export_house.py",
+                          [os.path.join(out, "houses", name + ".gltf"), "../../textures",
+                           os.path.join(HERE, "out", "bake_valley", side)], name, written)
+        if not only:
+            ok &= run(os.path.join(base, road), "export_env.py",
+                      [os.path.join(out, "env.gltf"), "../textures", os.path.join(out, "placements.json"),
+                       "res://data/models/valley/%s/houses" % side], "%s road and env" % side, written)
+    print("DONE" if ok else "DONE WITH ERRORS")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

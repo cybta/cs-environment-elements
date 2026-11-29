@@ -111,6 +111,12 @@ RECIPES = {
                            tint=(1.2, 1.15, 1.04)),
     # Coursed sandstone blocks (user's picture, 2026-11-26; replaced the old ashlar): ~3.2 x 1.6 m per
     # repeat, normal / roughness made from the picture (stones proud, joints sunk), normal pushed up
+    # The user's limestone photos (2026-11-28, tools/make_limestone_textures.py): a fine-textured render and
+    # rock-faced blocks in a random bond (5 courses, ~31 cm each, per 1.55 m tile). Facades and the podium.
+    "C_limestone_fine": dict(tex="limestone_fine", scale=1.0, base=(0.86, 0.84, 0.8), rough=0.85),
+    "C_limestone_blocks": dict(tex="limestone_blocks", scale=1 / 1.55, base=(0.86, 0.84, 0.8), rough=0.85),
+    # the old wooden bridge's deck far away (LOD2/3): the fence planks, dark gaps (tools/make_bridge_textures.py)
+    "C_bridge_deck_lod": dict(tex="bridge_deck_wood", base=(0.42, 0.37, 0.31), rough=0.88, matt=True),
     "C_villa_ashlar": dict(tex="villa_ashlar", scale=(1 / 3.2, 1 / 1.6), base=(0.8, 0.72, 0.58), rough=0.8,
                            nor_strength=1.6),
     # new terracotta barrel tiles (from the user's photo, tools/make_villa_textures.py): the map is
@@ -207,6 +213,8 @@ FACADES_EXTRA = (
     ("ASHLAR", "Limestone Ashlar", "C_villa_ashlar"),     # the raised podium's cladding (user, 2026-11-26)
     ("CLADDING", "Timber Slats", "C_villa_cladding"),
     ("SLATE", "Dark Stacked Stone", "C_wall_slate"),
+    ("LIMESTONE_BLOCKS", "Limestone Blocks", "C_limestone_blocks"),     # the user's photos, 2026-11-28
+    ("LIMESTONE_FINE", "Fine Limestone", "C_limestone_fine"),
 )
 # Inner walls of houses and villas (not cottages or shops): the finished plaster the Mediterranean villa
 # was built with is the default
@@ -466,6 +474,7 @@ _SPECIAL = {
     "C_mulch": lambda n: _new(n, (0.08, 0.055, 0.04), 0.95)[0],
     "C_cushion": lambda n: _new(n, (0.85, 0.83, 0.78), 0.85)[0],
     "C_cottage_pile": lambda n: _build_metal(n, (0.09, 0.07, 0.06), 0.75, 0.5),      # rusty steel piles
+    "C_bridge_steel": lambda n: _build_metal(n, (0.42, 0.43, 0.44), 0.45, 0.7),       # galvanised railings, lamps
 }
 
 

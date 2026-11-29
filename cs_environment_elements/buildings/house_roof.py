@@ -127,4 +127,5 @@ def _build_roof(s, plan, z0, coll, root, mats, name):
     _obj(f"{name}_Roof", me, coll, root)
     roof_edge.edge_uvs(me, mats)
     if walls:
-        _obj(f"{name}_GableWalls", _solid(f"{name}_GableWalls", *orient(walls)), coll, root, [mats["wall_out"]])
+        _obj(f"{name}_GableWalls", _solid(f"{name}_GableWalls", *orient(walls)), coll, root,
+             [mats.get("wall_gable", mats["wall_out"])])

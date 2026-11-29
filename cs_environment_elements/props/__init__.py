@@ -1,6 +1,7 @@
 """Props section: outdoor props, listed in catalog.py: the old playground set (swing set,
 slide, seesaw, merry-go-round, bench, bin; World > parks places the same models) and old
-wooden electric poles (built by tools/props/build_electric_pole.py)."""
+wooden electric poles (built by tools/props/build_electric_pole.py), the modern bridge's street lamps and
+garden pergolas (tools/props/build_street_lamps.py, build_pergolas.py)."""
 
 import os
 

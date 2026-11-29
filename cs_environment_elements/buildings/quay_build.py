@@ -108,6 +108,58 @@ def fillet(pts, bend, seg=5):
     return out
 
 
+def tube(P, rng, smooth, pts, r, segs=8, mat=METAL, uv="metric", cap_start=True, cap_end=True):
+    """Round bar through `pts` into Parts `P` (shared verts; its faces go into `smooth`). uv="plank" lays one fence
+    plank along it (piles); "metric" maps it in metres."""
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    tans = [(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(n)]
+    nrm = tans[0].orthogonal().normalized()
+    rings, dist = [], [0.0]
+    for i, p in enumerate(pts):
+        t = tans[i]
+        nrm = (nrm - t * nrm.dot(t)).normalized()
+        b = t.cross(nrm)
+        rings.append(len(P.verts))
+        for k in range(segs):
+            a = 2 * math.pi * k / segs
+            P.verts.append(tuple(p + (nrm * math.cos(a) + b * math.sin(a)) * r))
+        if i:
+            dist.append(dist[-1] + (p - pts[i - 1]).length)
+    circ = 2 * math.pi * r
+    if uv == "plank":
+        u0, u1, v0, v1 = rng.choice(fg.STRIPS)
+        span = (v1 - v0) * fg._IMG_H / fg._IMG_W / circ          # U per metre at true aspect
+        du = min(dist[-1] * span, u1 - u0)
+        us = rng.uniform(u0, u1 - du)
+        uv_of = lambda d, k: (us + du * d / max(dist[-1], 1e-6), v0 + (v1 - v0) * k / segs)   # noqa: E731
+        hv = (v1 - v0) * 0.4                                       # end grain: a disc inside the plank
+        cap_c, cap_r = ((us + du / 2, (v0 + v1) / 2), (hv * fg._IMG_H / fg._IMG_W, hv))
+    else:
+        uv_of = lambda d, k: (d, circ * k / segs)                  # noqa: E731
+        cap_c, cap_r = (0.0, 0.0), (r, r)
+    for i in range(n - 1):
+        A, B = rings[i], rings[i + 1]
+        for k in range(segs):
+            k2 = (k + 1) % segs
+            smooth.append(len(P.faces))
+            P.faces.append([A + k, A + k2, B + k2, B + k])
+            P.uvs.append([uv_of(dist[i], k), uv_of(dist[i], k + 1), uv_of(dist[i + 1], k + 1),
+                          uv_of(dist[i + 1], k)])
+            P.mats.append(mat)
+    for ring, on, flip in ((rings[0], cap_start, True), (rings[-1], cap_end, False)):
+        if not on:
+            continue
+        idx = [ring + k for k in range(segs)]
+        if flip:
+            idx.reverse()
+        P.faces.append(idx)
+        ks = range(segs - 1, -1, -1) if flip else range(segs)
+        P.uvs.append([(cap_c[0] + cap_r[0] * math.cos(2 * math.pi * k / segs),
+                       cap_c[1] + cap_r[1] * math.sin(2 * math.pi * k / segs)) for k in ks])
+        P.mats.append(mat)
+
+
 # --------------------------------------------------------------------------
 # Builder
 # --------------------------------------------------------------------------
@@ -236,56 +288,7 @@ class QuayBuilder:
         return tip, rad, nrm
 
     def tube(self, pts, r, segs=8, mat=METAL, uv="metric", cap_start=True, cap_end=True):
-        """Round bar through `pts` (shared verts, shaded smooth). uv="plank" lays one fence
-        plank along it (piles); "metric" maps it in metres."""
-        P = self.parts
-        pts = [Vector(p) for p in pts]
-        n = len(pts)
-        tans = [(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(n)]
-        nrm = tans[0].orthogonal().normalized()
-        rings, dist = [], [0.0]
-        for i, p in enumerate(pts):
-            t = tans[i]
-            nrm = (nrm - t * nrm.dot(t)).normalized()
-            b = t.cross(nrm)
-            rings.append(len(P.verts))
-            for k in range(segs):
-                a = 2 * math.pi * k / segs
-                P.verts.append(tuple(p + (nrm * math.cos(a) + b * math.sin(a)) * r))
-            if i:
-                dist.append(dist[-1] + (p - pts[i - 1]).length)
-        circ = 2 * math.pi * r
-        if uv == "plank":
-            u0, u1, v0, v1 = self.rng.choice(fg.STRIPS)
-            span = (v1 - v0) * fg._IMG_H / fg._IMG_W / circ          # U per metre at true aspect
-            du = min(dist[-1] * span, u1 - u0)
-            us = self.rng.uniform(u0, u1 - du)
-            uv_of = lambda d, k: (us + du * d / max(dist[-1], 1e-6), v0 + (v1 - v0) * k / segs)   # noqa: E731
-            hv = (v1 - v0) * 0.4                                       # end grain: a disc inside the plank
-            cap_c, cap_r = ((us + du / 2, (v0 + v1) / 2), (hv * fg._IMG_H / fg._IMG_W, hv))
-        else:
-            uv_of = lambda d, k: (d, circ * k / segs)                  # noqa: E731
-            cap_c, cap_r = (0.0, 0.0), (r, r)
-        for i in range(n - 1):
-            A, B = rings[i], rings[i + 1]
-            for k in range(segs):
-                k2 = (k + 1) % segs
-                self.smooth.append(len(P.faces))
-                P.faces.append([A + k, A + k2, B + k2, B + k])
-                P.uvs.append([uv_of(dist[i], k), uv_of(dist[i], k + 1), uv_of(dist[i + 1], k + 1),
-                              uv_of(dist[i + 1], k)])
-                P.mats.append(mat)
-        for ring, on, flip in ((rings[0], cap_start, True), (rings[-1], cap_end, False)):
-            if not on:
-                continue
-            idx = [ring + k for k in range(segs)]
-            if flip:
-                idx.reverse()
-            P.faces.append(idx)
-            ks = range(segs - 1, -1, -1) if flip else range(segs)
-            P.uvs.append([(cap_c[0] + cap_r[0] * math.cos(2 * math.pi * k / segs),
-                           cap_c[1] + cap_r[1] * math.sin(2 * math.pi * k / segs)) for k in ks])
-            P.mats.append(mat)
+        tube(self.parts, self.rng, self.smooth, pts, r, segs, mat, uv, cap_start, cap_end)
 
     # -- extras -----------------------------------------------------------------
     def torus(self, center, axis, R, r, seg=16, sides=8, mat=RUBBER):

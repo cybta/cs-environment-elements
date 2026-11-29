@@ -22,7 +22,8 @@ Not here yet: street lamps, trees and yard things, parking bays, the terrain's o
 paints the old east roads), the export.
 World coordinates are the game's (Godot x = X, y = Z, z = -Y).
 
-Run:  blender -b --factory-startup --python make_east.py
+Run:  blender -b --factory-startup --python make_east.py   (NOT any more on the user's east.blend: it has the user's
+      own villas since 2026-11-26; see EAST_SIDE_NOTES.md / east_villa_fences.py)
 Env:  CS_PROJECT (default C:/cybta/carpentry simulator), SEED (default 1), RENDER=0 skips the renders.
 Writes out/east.blend and out/east_*.png beside this script, out/east_built.json (what was built: walls, sizes,
 driveways, shop signs) and redraws out/east_plan.png with it (east_plan_render.py, run with Inkscape's Python: INKSCAPE_PY).

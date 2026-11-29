@@ -1,3 +1,8 @@
+> **2026-11-28: east.blend is RETIRED.** The east side is now one .blend per building + "East Side Road and env.blend"
+> in `C:/cybta/carpentry simulator/ref/3D Models/houses/valey/East Side/` (split_valley.py), exported with
+> export_valley.py (export_house.py + export_env.py). east.blend and its backups are in
+> out/archive_before_split_2026-11-28/; everything below that edits or exports out/east.blend is history.
+
 # Valley east side: houses, villas, shops — handoff notes
 
 Status 2026-11-25: **the drawing is in and read; waiting on the user's answers** (below). Nothing is built yet. Read
@@ -189,6 +194,31 @@ the fountain in front of it"):**
   sidewalk height with kerbs, `surfaces.fountain_spot` a placeholder basin in "ES Fountain (placeholder)", the plaza
   and lane levelled (`ground.py`); renders `east_culdesac_top.png` + `east_fountain.png`.
 
+## The user's own villas + villa fences (2026-11-26)
+
+**east.blend now holds the USER'S villas**, placed by hand (the generated "ES Villas" are gone): Villa 1
+villa-mediterranean-1 (with a podium), 2 villa-gable-2, 3 villa-modern-2, 4 villa-modern-1, 5 villa-mediterranean-2,
+6 villa-gable-2.001 (east_built.json `user_villa`). **Never run make_east.py over it** (it rebuilds everything);
+edit east.blend in place, as `east_villa_fences.py` does (`blender -b --factory-startup out/east.blend --python
+east_villa_fences.py`, DRY=1 prints only; backups `out/east_before_villa_fences_<date>.blend` + the two JSONs):
+- Villas 2-6 share their sides: the wedges between 4 / 5 and 5 / 6 closed (back corners merged at the middle);
+- **Villa 1 = the house of the president of the republic** (user): its lot a rectangle square to the villa round its
+  podium, 12 m either side, 25 m behind it (the pool side), the street front kept: 1,704 -> 4,715 m2 (written into
+  east_plan.json, `"president": true`, so the terrain step levels it too);
+- gates on each villa's own driveway (a Mediterranean villa has none: 6.5 m beside its door, the side with more
+  front), doors in line with the villa's front door; villa driveways / walks, the sidewalks' driveway cuts and the
+  terrain preview rebuilt (level kept at 42.99 m: `FlatGround(level=)`). Renders `out/east_president_top.png`,
+  `out/east_villas_top.png`.
+
+## In the game (2026-11-26)
+
+`export_east.py` (`blender -b --factory-startup out/east.blend --python export_east.py`, ~45 s, nothing saved) ->
+`carpentry simulator/data/models/valley/east_side.glb` (~101 MB): East Side + the user's villa collections, fence LODs
+built (their LOD collections are linked in for the selection), each building's LOD0 merged into Exterior / Inside /
+Glass + its front door (`_GF_Doors`, `_GF_FrontDoor`, `_EntranceDoor`), outside floors (terrace, loggia, courtyard,
+gallery, balcony, carport) kept outside, far LODs baked (`out/bake_east`), ".001" names made unique without the dot.
+The game's side (EastSide node, terrain levelling, road masks): its knowledge pack, section 16d.
+
 ## Next steps once the drawing is in
 
 1. DONE 2026-11-25: `read_east_drawing.py` -> `out/east_drawn.json` + `out/east_drawn.png` (see above). Still to
@@ -206,3 +236,38 @@ the fountain in front of it"):**
 Tools in this folder: `extract_east.py` (Blender, terrain .blend read-only -> `east_layout.json`),
 `draw_east_roads.py [name]` (system Python + Pillow -> `out/<name>.png/.json`), `measure_building_sizes.py`
 (Blender -> `east_type_sizes.json`).
+
+## Fixes 2026-11-28 (user's screenshots)
+
+- **Villa 1 flying**: the user's placement left its podium 0.75 m over the level (42.99 m). `east_villa1_ground.py`
+  lowers the villa's root 0.756 m (podium 1 cm into the ground) and lifts only its FrontPath slab back to 2 cm over
+  the ground. Backup `out/east_before_villa1_ground_2026-11-28.blend`.
+- **Bare ground beside the parking** (the "gravel strip" next to the sidewalk by shops 4-6, and the thin L round
+  shops 1-3's parking): the pads are cut separately and never quite met the street / sidewalk / back road.
+  `surfaces.Field.classes` now paves a point lying BETWEEN a pad and a street edge when the two distances add up to
+  <= PAD_GAP 3 m (nearest pad and street points on opposite sides), any slit <= PAD_SLIT 2 m round a pad, and
+  `_fill_holes` paves unpaved pockets <= MAX_HOLE 4 m2 closed in by paving (grass islands stay). `east_resurface.py`
+  rebuilds only east-asphalt in east.blend in place (keeps its materials / collections; backup
+  `out/east_before_resurface_2026-11-28.blend`). The sidewalk between the street and shops 4-6's parking is still
+  there (it follows the street, bulging where the junction widens).
+- **Dark wedge on modern-fence pillars**: not geometry. Blender exports the fence materials double-sided; each slat
+  panel's frame end lies exactly on the pillar's side face, facing the other way, so the two z-fight. The game's
+  EastSide draws the fences' solid LOD0 parts front faces only (`_one_sided`); the LOD cards stay double-sided.
+- Re-exported (`export_east.py`) after both .blend edits.
+
+## Shipped 2026-11-29 (export_valley pipeline, the per-building files)
+
+Exported the 19 placed buildings (houses 7-17, both shop rows, the 6 villas) + "East Side Road and env.blend" to
+`carpentry simulator/data/models/valley/east/` (driver: run export_valley.run per building, then the env file; the
+houses folder also holds old / backup .blend files that are NOT placed, so don't export the whole folder blindly).
+Fixes on the way:
+- export_house.py: root found by the FILE name first (houses 12-17 were split from copies of 1-6, scenes kept old names);
+- export_env.py: skips collections switched off for render (the procedural road-follow set; road-raster is shown) and
+  empty leftover roots (old east-*-fence); bakes UVs from math nodes (export_uv_math.py: Road_Asphalt from UVMeters,
+  Road_Asphalt_Junction from world position) so the road markings survive glTF;
+- lod.cull_hidden samples along long faces: merged fence slats / plinths (and some building walls) were dropped from
+  LOD1-3 when their centre + corners sat inside pillars. Every fence and building LOD rebuilt;
+- villa + shop LODs were 0.2 m / 0.15 m (Med. villa 1: 1.4 m) low: rebuilt in their files.
+Game: EastSide treats "fence-*" as fences and "road-*" / "crosswalks" as always-drawn ground, "road-*" collides.
+Open: the terrain's levelling / road masks still follow the OLD street plan (valley_east_side_terrain.py), the road's
+west end is up to 0.3 m under the terrain by the river; the sidewalk cuts show the terrain beneath.

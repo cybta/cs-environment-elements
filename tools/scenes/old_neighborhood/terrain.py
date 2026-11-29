@@ -1,7 +1,7 @@
 """The valley terrain under the old neighbourhood: heights from the bake, a preview ground mesh, and the
 game's own road / water / hero-cottage models imported as read-only context.
 
-valley_height.exr: 32-bit metres, 2560 x 1536 at 1 m, row 0 = north; pixel (r, c) is x = c - NX/2,
+valley_height.exr: 32-bit metres at 1 m (1280 x 768 since the 2026-11-27 shrink; the size is read from the file), row 0 = north; pixel (r, c) is x = c - NX/2,
 Blender y = NY/2 - r (the bake's convention). Godot: x = X, y = Z, z = -Y.
 """
 import os
@@ -10,7 +10,7 @@ import bmesh
 import bpy
 import numpy as np
 
-NX, NY = 2560, 1536
+NX, NY = 1280, 768          # the valley map's size; Terrain() uses the EXR's own size
 
 
 def _load(path):
@@ -28,17 +28,18 @@ class Terrain:
         self.project = project
         self.out = os.path.join(project, "blender_src", "terrain", "out")
         self.h = _load(os.path.join(self.out, "valley_height.exr"))
+        self.ny, self.nx = self.h.shape
         self.water_mask = _load(os.path.join(self.out, "valley_water_mask.png")) > 0.4
 
     def _rc(self, pts):
         pts = np.atleast_2d(np.asarray(pts, float))
-        return NY / 2 - pts[:, 1], pts[:, 0] + NX / 2
+        return self.ny / 2 - pts[:, 1], pts[:, 0] + self.nx / 2
 
     def height(self, pts):
         """Bilinear terrain height (m) at world (x, y) points (n, 2) -> (n,)."""
         r, c = self._rc(pts)
-        r0 = np.clip(np.floor(r).astype(int), 0, NY - 2)
-        c0 = np.clip(np.floor(c).astype(int), 0, NX - 2)
+        r0 = np.clip(np.floor(r).astype(int), 0, self.ny - 2)
+        c0 = np.clip(np.floor(c).astype(int), 0, self.nx - 2)
         fr, fc = np.clip(r - r0, 0, 1), np.clip(c - c0, 0, 1)
         h = self.h
         top = h[r0, c0] * (1 - fc) + h[r0, c0 + 1] * fc
@@ -50,8 +51,8 @@ class Terrain:
 
     def water(self, pts):
         r, c = self._rc(pts)
-        r = np.clip(np.round(r).astype(int), 0, NY - 1)
-        c = np.clip(np.round(c).astype(int), 0, NX - 1)
+        r = np.clip(np.round(r).astype(int), 0, self.ny - 1)
+        c = np.clip(np.round(c).astype(int), 0, self.nx - 1)
         return self.water_mask[r, c]
 
 

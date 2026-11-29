@@ -62,8 +62,11 @@ def build(c):
         (x0, y1 - BEAM, z0, x1, y1, z1), (x0, y0, z0, x0 + BEAM, y1, z1), (x1 - BEAM, y0, z0, x1, y1, z1),
         (x0, y0, z0, x1, y0 + 0.1, z1),                                    # the ledger on the wall
         (x0, y1 - BEAM, G, x0 + BEAM, y1, z0), (x1 - BEAM, y1 - BEAM, G, x1, y1, z0)], steel)
+    # its top in the villa's own roofing (user, 2026-11-28: "the terrace roof should have the same material as the
+    # house roof"; the modern villa's roof is flat), oak slats underneath
+    cover = c.mats["roof_flat"] if c.modern else c.mats["roof"]
     c.add("PergolaCeiling", [(x0 + BEAM, y0 + 0.1, z1 - 0.1, x1 - BEAM, y1 - BEAM, z1)],
-          paint=(wood, wood, steel))
+          paint=(cover, wood, steel))
     lights = []
     n = max(2, round((x1 - x0) / 1.6))
     for row in (y0 + 0.1 + (y1 - y0) * 0.3, y0 + (y1 - y0) * 0.72):

@@ -1,12 +1,13 @@
 """Buildings section (formerly the House Generator add-on): houses, villas, old cottages,
-shopping rows, fences and quays, the Surroundings generator, and generic LOD1-3 for all of them."""
+shopping rows, fences, quays and bridges, the Surroundings generator, and generic LOD1-3 for all of them."""
 
-from . import cottage_fix, cottage_paint, fence, house, house_ui, lod_ui, neighborhood, paint_edit, quay
+from . import bridge, cottage_fix, cottage_paint, fence, house, house_ui, lod_ui, neighborhood, paint_edit, quay
 
 
 def register():
     fence.register()           # before house: its settings hang off house_gen
     quay.register()            # (same)
+    bridge.register()          # (same)
     house.register()
     cottage_paint.register()
     house_ui.register()
@@ -24,5 +25,6 @@ def unregister():
     house_ui.unregister()
     cottage_paint.unregister()
     house.unregister()
+    bridge.unregister()
     quay.unregister()
     fence.unregister()

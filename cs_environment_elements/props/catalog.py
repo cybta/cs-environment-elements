@@ -12,10 +12,18 @@ _GARDEN = "garden/garden_set.blend"
 _YARD = "garden/yard_furniture.blend"
 _LAUNDRY = "garden/clothesline.blend"
 _WOODSHED = "garden/woodshed.blend"
+_LAMPS = "lamps/street_lamps.blend"              # tools/props/build_street_lamps.py (the bridge's lamp)
+_PERGOLAS = "garden/pergolas.blend"              # tools/props/build_pergolas.py
 
 
 _LAMP = Item("pole_old_lamp_kit", "Street Lamp", _POLE, ["ElectricPoleOldLampKit"], mount=KEEP,
              name="lamp-old-street")       # 2 hook insulators + lamp, fits every old pole
+
+
+def _roofs(shape):
+    """The roofed pergolas come in every roof of the houses (build_pergolas.py: <shape>_<Key>)."""
+    from ..core import neighborhood_materials as nm
+    return [(k, label, [f"{shape}_{k.title()}"]) for k, label, _m in nm.ROOFS + nm.SHINGLES + nm.METAL_ROOFS]
 
 
 def _pole(key, label, obj):
@@ -42,6 +50,25 @@ KINDS = [
                 _pole("pole_old_2arm", "2 Crossarms", "ElectricPoleOld2Arm"),
                 _pole("pole_old_1arm", "1 Crossarm", "ElectricPoleOld1Arm")],
         "NEW": [],
+    }),
+    ("LAMPS", "Street Lamps", "OUTLINER_OB_LIGHT", {
+        "OLD": [],
+        "NEW": [Item("street_lamp_bridge", "Bridge Lamp", _LAMPS, ["StreetLampBridge"], mount=KEEP,
+                     name="lamp-new-street", note="The modern bridge's lamp: 8 m steel pole, arm 2 m out to -Y"),
+                Item("street_lamp_bridge_double", "Bridge Lamp, Double Arm", _LAMPS, ["StreetLampBridgeDouble"],
+                     mount=KEEP, name="lamp-new-street-double",
+                     note="The bridge's lamp with arms to -Y and +Y (medians, plazas)")],
+    }),
+    ("PERGOLAS", "Pergolas", "MESH_CONE", {
+        "OLD": [],
+        "NEW": [Item("pergola_square", "Square", _PERGOLAS, ["PergolaSquare"], mount=KEEP, name="pergola-new-square",
+                     note="3.6 x 3.6 m, black steel and oak slats, 2.5 m clear"),
+                Item("pergola_pentagon", "Pentagon (5 Sides)", _PERGOLAS, ["PergolaPentagon_Red"], mount=KEEP,
+                     name="pergola-new-pentagon", note="Sides 2.47 m, a side to -Y, 2.5 m clear, 30 deg roof",
+                     variants=_roofs("PergolaPentagon"), variant_label="Roof"),
+                Item("pergola_hexagon", "Hexagon (6 Sides)", _PERGOLAS, ["PergolaHexagon_Red"], mount=KEEP,
+                     name="pergola-new-hexagon", note="Sides 2.1 m (4.2 m across), a side to -Y, 30 deg roof",
+                     variants=_roofs("PergolaHexagon"), variant_label="Roof")],
     }),
     ("GARDEN", "Garden & Yard", "MOD_FLUIDSIM", {                 # tools/props/build_garden_set.py
         "ANY": [Item("garden_shovel", "Shovel", _GARDEN, ["GardenShovel"], name="shovel-old",

@@ -30,6 +30,9 @@ DRIVE_LIFT = 0.06
 DRIVE_W = 3.0
 WALK_W = 1.2             # a footpath from a front door to the street
 SNAP = 0.45              # outline corners this close to an edge go onto it
+PAD_GAP = 3.0            # m: a gap this narrow between a parking pad and a street / sidewalk is paved
+MAX_HOLE = 4.0           # m2: an unpaved pocket this small, closed in by paving, is paved
+PAD_SLIT = 2.0           # m: and any slit this narrow round it, whatever the angle (a jagged pad corner)
 
 
 def _segments(polylines, square=()):
@@ -108,6 +111,21 @@ class Field:
             plaza |= inside(pts, p)
         asphalt = da <= 0
         zone = asphalt | (dw <= 0) | pad | plaza
+        # the slivers of bare ground a parking pad leaves against a street, its sidewalk or the back road (the pad
+        # is cut separately and seldom quite meets them: the terrain showed through as a gravel strip, user
+        # 2026-11-28) are paved with the asphalt: a point whose distances to the pad and to the asphalt / sidewalk
+        # edge add up to at most PAD_GAP lies between them
+        if self.pads:
+            dpad, qpad = _nearest(pts, self.pad_edges)
+            ra, qa = _nearest(pts, self.roads)
+            rw, qw = _nearest(pts, self.walk)
+            use_w = (rw - self.rw) < (ra - self.ra)
+            dz = np.where(use_w, rw - self.rw, ra - self.ra)
+            qz = np.where(use_w[:, None], qw, qa)          # the street's centreline point behind that edge
+            v1, v2 = qpad - pts, qz - pts
+            cos = (v1 * v2).sum(1) / np.maximum(np.linalg.norm(v1, axis=1) * np.linalg.norm(v2, axis=1), 1e-9)
+            between = cos < -0.5                            # the pad on one side, the street on the other
+            zone |= ~zone & (between & (dpad + dz <= PAD_GAP) | (dpad + dz <= PAD_SLIT))
         walk = ((dw <= 0) | plaza) & ~asphalt & ~pad & (dd > 0)
         return zone, walk
 
@@ -133,6 +151,40 @@ class Field:
             v.co.x, v.co.y = float(xy[0]), float(xy[1])
 
 
+def _fill_holes(zone):
+    """Paved cells plus every unpaved pocket the paving closes in all round (a bare spot left in a parking pad's
+    jagged corner showed the terrain through the asphalt, 2026-11-28)."""
+    out = ~zone
+    reach = np.zeros_like(zone)
+    reach[0, :], reach[-1, :], reach[:, 0], reach[:, -1] = out[0, :], out[-1, :], out[:, 0], out[:, -1]
+    while True:
+        g = reach.copy()
+        g[1:] |= reach[:-1]; g[:-1] |= reach[1:]; g[:, 1:] |= reach[:, :-1]; g[:, :-1] |= reach[:, 1:]
+        g &= out
+        if (g == reach).all():
+            break
+        reach = g
+    holes = out & ~reach
+    keep = np.zeros_like(zone)
+    seen = np.zeros_like(zone)
+    for j, i in zip(*np.nonzero(holes)):               # only small pockets: grass islands stay grass
+        if seen[j, i]:
+            continue
+        cells, stack = [], [(j, i)]
+        seen[j, i] = True
+        while stack:
+            a, b = stack.pop()
+            cells.append((a, b))
+            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                if holes[c, d] and not seen[c, d]:
+                    seen[c, d] = True
+                    stack.append((c, d))
+        if len(cells) * CELL * CELL <= MAX_HOLE:
+            for a, b in cells:
+                keep[a, b] = True
+    return zone | keep
+
+
 class Grid:
     """CELL-sized cells over the plan; which cells are what."""
 
@@ -147,7 +199,7 @@ class Grid:
         c = np.stack([gx.ravel(), gy.ravel()], -1)
         zone, walk = field.classes(c)
         dry = ~terrain.water(c)
-        self.zone = (zone & dry).reshape(self.ny, self.nx)
+        self.zone = _fill_holes((zone & dry).reshape(self.ny, self.nx))
         self.walk = (walk & dry).reshape(self.ny, self.nx)
 
     def mesh(self, keep, smooth=2):

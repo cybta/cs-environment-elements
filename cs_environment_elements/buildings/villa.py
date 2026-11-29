@@ -283,7 +283,7 @@ def _carport_wing(c, width=5.6, depth=6.0, setback=0.9):
     west = c.upper.room("Balcony").x0 < EPS
     x0, x1 = (-te / 2 - width, -te / 2) if west else (W + te / 2, W + te / 2 + width)
     y0, y1 = setback, setback + depth
-    c.add("CarportRoof", [(x0, y0, H - 0.02, x1, y1, H + 0.2)], paint=(m["roof_flat"], m["soffit"], m["trim"]))
+    c.add("CarportRoof", [(x0, y0, H - 0.02, x1, y1, H + 0.2)], paint=(m["roof"], m["soffit"], m["trim"]))   # = house roof
     xo = x0 + 0.15 if west else x1 - 0.29               # posts along the outer edge
     c.add("CarportPosts", [(xo, y, G, xo + 0.14, y + 0.14, H - 0.02) for y in (y0 + 0.15, y1 - 0.29)], m["trim"])
     c.add("CarportFloor", [(x0, y0, G, x1, y1, G + 0.05)], m["paving"])

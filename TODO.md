@@ -208,10 +208,17 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
       carries them. Blender's Solid view never shows normal maps: judge in Material Preview / Rendered
 - [ ] New-style playground
 - [ ] Street lamps, benches, bins, bus stop
+  - [x] **Street lamps (2026-11-29):** the modern bridge's lamp as props (Props > Street Lamps > New: single arm, double
+        arm). One geometry for both: `buildings/bridge_modern.street_lamp`; `tools/props/build_street_lamps.py` ->
+        `props/assets/lamps/street_lamps.blend`. Same materials as the bridge (C_bridge_steel / C_villa_trim / C_lamp_glow)
 - [~] Electricity poles with sagging wires (wires only in the old neighbourhood scene so far, street.py)
 - [ ] Mailboxes, signs, fire hydrants, manholes
 - [ ] Parked cars (simple, old and new)
 - [ ] Fountain, well, market stall, clothesline
+- [ ] **Modern outdoor props** (asked 2026-11-29): garden chairs, dining and side tables, chaise longues / sun
+      loungers, an Intex-style above-ground pool (round and rectangular frame pools, with its ladder), parasols,
+      outdoor sofa set, planters, BBQ grill... Placeable props in the Props section (with LODs), NOT generated into
+      the villas: the user places props by hand (see the villa notes)
 
 ## Phase 5 — Nature additions
 
@@ -224,6 +231,18 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
 ## Phase 6 — Buildings additions
 
 - [ ] Garage / carport, shed, greenhouse, gazebo
+- [ ] **Car sheds** (asked 2026-11-29): a shed / garage for cars with the doors closed or open (an Open / Closed
+      switch: up-and-over or sectional doors raised, swing doors turned out), one or two bays; plus an open
+      carport-style pergola for cars (posts and beams, slats or a light roof)
+- [~] **Pergola** (asked 2026-11-29): a free-standing garden pergola (timber or black steel, slatted or open top,
+      sizes), like the villa terrace's one but on its own. **Started 2026-11-29** as props (Props > Pergolas > New):
+      Square 3.6 m, Pentagon and Hexagon (rafters to a hub, slats in rings), black steel + oak slats, 2.5 m clear;
+      `tools/props/build_pergolas.py` -> `props/assets/garden/pergolas.blend` (each slat UV-mapped onto one board of the
+      oak cladding sheet). **Roofed (user, same day: "a gable roof same as the houses... different materials"):** the
+      5- and 6-sided ones now have a 30 deg roof like the houses' hip roofs (a face per side up to a peak + finial,
+      35 cm eaves, oak boards under steel hip rafters, hip caps), in every house roof (red / dark / teal tiles, brick /
+      black shingles + their edge strips, standing-seam metal): one object each, picked by the panel's **Roof** list
+      (`library.Item(variants=...)`, `asset_ui` "variant"). Still open: sizes / an all-timber version, if wanted
 - [ ] Gates, driveways
 - [ ] Porch, balcony, awning, chimney options
 - [ ] Swappable window / door library, old and new
@@ -240,6 +259,35 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
 - [ ] **More windows, so the facades are never empty.** Some walls are bare. Add windows by wall length / storey
       (a window rhythm along every outside wall, aligned between floors where it can), keep the
       Mediterranean villa's few round ones, and check all villa styles, houses and shops.
+
+## Bridges (done 2026-11-29)
+
+Section "Bridges" in the generator panel (`buildings/bridge.py`, `bridge_path.py`, `bridge_geom.py`,
+`bridge_modern.py`, `bridge_wood.py`). The bridge follows a curve's first spline: "New Bridge Curve" adds a Bezier of
+the set Length at the cursor (bend it in Edit Mode, raise points to ramp or hump the deck), "Set Length" stretches
+the curve to the length; the road's centre line / the boards' middle runs exactly on the curve. Generate again on
+the same curve = rebuilt in place; "Load Settings" brings a bridge's settings back; root = bridge-modern-<n> /
+bridge-old-<n> at the curve's start, in collection Bridges / <name> (tagged roomgen_bridge).
+- [x] Modern: Two-Way (2 lanes, dashed / solid / double centre line) or One-Way (1 lane, arrows toward the curve's
+      end); sidewalks both / left / right / none (none = New Jersey safety barriers with a steel rail); kerbs, edge
+      beams, steel railings, street lamps alternating sides; box girder; hammerhead piers spread evenly so no span
+      is over Max Span; abutments where the ends are above the ground
+- [x] Old Wooden: weathered timber trestle (fence planks like the quay): boards across on stringers that run straight
+      bent to bent, pile bents every Bent Spacing (2 piles, 3 when wider than 3.6 m), X braces in tiers, wheel guards,
+      posts + cap rail + mid rail + knee braces; wear = sag, lean, missing boards, broken / hanging mid rails
+- [x] Ground: "Scene" casts down onto the terrain / river bed (passes through objects named water / river / lake...,
+      and through bridges), "Fixed Height" = a flat ground the height below the deck's lowest point (also the
+      fallback)
+- [x] LODs like everything (lod.py), with new per-mesh flags: `lod_to` (mesh used up to that level), `lod_from` (a
+      stand-in only from that level, hidden at LOD0, lod = -1), `lod_keep` (no part dropped). Modern: deck
+      resampled coarser (7 deg) from LOD2, railing up to LOD2 (no floating rails), lamps kept whole. Wooden: boards
+      up to LOD1, then one slab with a picture of the boards (`C_bridge_deck_lod`, `tools/make_bridge_textures.py`),
+      railing up to LOD2. Sweeps put a 1.1 cm UV seam at each bend so the LOD merge can't make one smeared n-gon of a
+      curved road. Test (2026-11-29): 85 m S-curve two-way 6.4k / 5.9k / 5.0k / 2.3k tris; 73 m old trestle
+      12.8k / 10.9k / 7.0k / 3.8k
+- [ ] User review in Blender; then the east side's river bridge (EAST_SIDE_NOTES: "a bridge over the river")
+- [ ] Approaches: the road / bank meeting the deck ends (wing walls, a ramp), an option for an arch or truss look
+- [ ] Live update when the curve is edited (today: Generate / Rebuild Selected again)
 
 ## Phase 7 — World (dropped)
 
@@ -319,7 +367,13 @@ old neighbourhood); the user draws the lots.
         (Houses 4 / 5 / 6 at 5.4 m from the centreline, one line for 5 and 6);
       - Blender: square road ends, the plaza paved with kerbs, a placeholder basin ("ES Fountain (placeholder)") for
         the user's fountain; renders `east_culdesac_top.png`, `east_fountain.png`.
+- [x] **Villa fences round the user's own villas (user, 2026-11-26)**: Villas 2-6 share their sides (4 / 5, 5 / 6
+      wedges closed), gates moved onto each user villa's driveway / doors in line with its front door, Villa 1 = the
+      president's house on a 4,715 m2 lot (more room on the pool side). `tools/scenes/east_villa_fences.py` edits
+      east.blend in place (the villas are hand-placed: never run make_east.py over it). EAST_SIDE_NOTES.md.
 - [ ] The fountain itself (the user: "later"): replace the placeholder basin.
-- [ ] Next: the terrain step (level the game's heightmap as east_built.json "ground" says, the east roads in the road
-      masks, from east_plan.json + the driveways in east_built.json), export, Godot node, hills closer.
+- [x] Terrain step, export, Godot node (2026-11-26): `tools/scenes/export_east.py` -> the game's
+      data/models/valley/east_side.glb (`EastSide`); the game's terrain levelled + road masks by its
+      blender_src/terrain/valley_east_side_terrain.py. Open (seen in the game): a bridge over the river, fence gates
+      missing from the fence LODs (they vanish past ~25 m), lamps / trees / yard things, then the hills closer.
 

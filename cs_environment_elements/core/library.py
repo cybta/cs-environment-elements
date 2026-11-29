@@ -32,13 +32,24 @@ class Item:
     limits it to those top-level objects of the file (None = all of them). Copies are named
     '<name>-<n>' (thing-style-variant, e.g. 'sofa-old-3seat'; default: the key).
     `extra`: an optional attachment (another Item, mount KEEP, modelled round the same
-    origin) that the panel offers as a checkbox and parents to the placed piece."""
+    origin) that the panel offers as a checkbox and parents to the placed piece.
+    `variants`: optional [(key, label, objects)] the same piece comes in (e.g. a roof material each), offered as a
+    list named `variant_label`; the first is the default. `pick(key)` -> the Item for one of them."""
 
-    def __init__(self, key, label, file, objects=None, mount=FLOOR, note="", name=None, extra=None):
+    def __init__(self, key, label, file, objects=None, mount=FLOOR, note="", name=None, extra=None,
+                 variants=None, variant_label="Variant"):
         self.key, self.label, self.file = key, label, file
         self.objects, self.mount, self.note = objects, mount, note
         self.name = naming.slug(name or key)
         self.extra = extra
+        self.variants, self.variant_label = variants or [], variant_label
+
+    def pick(self, variant):
+        if not self.variants:
+            return self
+        key, label, objects = next((v for v in self.variants if v[0] == variant), self.variants[0])
+        return Item(f"{self.key}_{key.lower()}", f"{self.label}, {label}", self.file, objects, self.mount, self.note,
+                    f"{self.name}-{key.lower().replace('_', '-')}", self.extra)
 
 
 # --------------------------------------------------------------------------
@@ -98,7 +109,7 @@ def source(path, objects=None):
     if coll is None:
         if not os.path.exists(path):
             raise FileNotFoundError(path)
-        before = set(bpy.data.images)
+        before, mats_before = set(bpy.data.images), set(bpy.data.materials)
         with bpy.data.libraries.load(path, link=False) as (src, dst):
             names = list(src.objects)
             dst.objects = list(names)              # Blender swaps this list's names for objects
@@ -114,10 +125,24 @@ def source(path, objects=None):
             else:
                 bpy.data.objects.remove(ob)
         relink_images([i for i in bpy.data.images if i not in before])
+        _share_scene_materials([m for m in bpy.data.materials if m not in mats_before])
     tops = [o for o in coll.objects if o.parent is None or o.parent.name not in coll.objects]
     if objects:
         tops = [o for o in tops if o.get("cs_name", o.name) in objects]
     return tops
+
+
+def _share_scene_materials(new):
+    """The scene materials (C_*, core/neighborhood_materials) are shared by name: a prop appended into a file that
+    already has e.g. C_villa_trim uses that one, not its own C_villa_trim.001 (one material in the game export)."""
+    for m in new:
+        base, dot, num = m.name.rpartition(".")
+        if not (dot and num.isdigit() and base.startswith("C_")):
+            continue
+        keep = bpy.data.materials.get(base)
+        if keep is not None and keep not in new:
+            m.user_remap(keep)
+            bpy.data.materials.remove(m)
 
 
 # --------------------------------------------------------------------------

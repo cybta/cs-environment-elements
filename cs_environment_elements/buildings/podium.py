@@ -38,11 +38,13 @@ class PODIUM_Settings(PropertyGroup):
     stair_width: FloatProperty(name="Stair Width (m)", default=3.0, min=1.0, max=12.0, step=10)
     back_stairs: BoolProperty(name="Garden Steps", default=True,
                               description="A second flight down from the back of the terrace")
-    cladding: EnumProperty(name="Cladding", default="ASHLAR", items=[
+    cladding: EnumProperty(name="Cladding", default="BLOCKS", items=[
         ("ASHLAR", "Ashlar", "Cut limestone blocks"),
         ("STONE", "Rustic Stone", "Rough coursed stone"),
         ("CONCRETE", "Concrete", "Plain cast stone"),
         ("FACADE", "Facade", "The same finish as the house walls"),
+        ("BLOCKS", "Limestone Blocks", "Rock-faced limestone blocks in a random bond (the default)"),
+        ("FINE", "Fine Limestone", "Fine-textured limestone render"),
     ])
     edge: EnumProperty(name="Edge", default="BALUSTERS", items=[
         ("BALUSTERS", "Balustrade", "Stone balusters between piers, with a top rail"),
@@ -124,11 +126,14 @@ def _wedges_mesh(name, blocks):
 def _materials(s, mats):
     from ..core.materials import _material
     if s.material_style == "NEIGHBORHOOD":
-        clad = {"ASHLAR": "C_villa_ashlar", "STONE": "C_wall_stone", "CONCRETE": "C_stone"}.get(s.podium.cladding)
+        clad = {"ASHLAR": "C_villa_ashlar", "STONE": "C_wall_stone", "CONCRETE": "C_stone",
+                "BLOCKS": "C_limestone_blocks", "FINE": "C_limestone_fine"}.get(s.podium.cladding)
         return {"clad": nm.ensure(clad) if clad else mats["wall_out"], "coping": nm.ensure("C_villa_limestone"),
                 "base": nm.ensure("C_plinth"), "paving": mats.get("paving") or nm.ensure("C_sidewalk")}
     clad = {"ASHLAR": ("RoomGen_PodiumAshlar", (0.78, 0.73, 0.63)), "STONE": ("RoomGen_PodiumStone", (0.6, 0.52, 0.42)),
-            "CONCRETE": ("RoomGen_PodiumConcrete", (0.55, 0.53, 0.5))}.get(s.podium.cladding)
+            "CONCRETE": ("RoomGen_PodiumConcrete", (0.55, 0.53, 0.5)),
+            "BLOCKS": ("RoomGen_PodiumBlocks", (0.82, 0.8, 0.76)),
+            "FINE": ("RoomGen_PodiumFine", (0.84, 0.82, 0.78))}.get(s.podium.cladding)
     return {"clad": _material(*clad) if clad else mats["wall_out"],
             "coping": _material("RoomGen_PodiumCoping", (0.82, 0.77, 0.68)),
             "base": _material("RoomGen_PodiumBase", (0.45, 0.43, 0.4)),
