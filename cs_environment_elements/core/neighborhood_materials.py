@@ -55,6 +55,9 @@ RECIPES = {
     # Gable villa (user's pictures, 2026-11-26): vertical oak slats on the bay, dark standing-seam
     # metal on the roof, dark stacked stone round the ground floor
     "C_villa_cladding": dict(tex="villa_cladding", scale=0.5, base=(0.6, 0.4, 0.22), rough=0.6),
+    # a whole slatted panel as one box (garden sofa / armchair backs and seats): oak slats along U, SLATS_PER_TILE
+    # per V tile, dark gaps (tools/make_slat_textures.py); UVs set by props/furniture_geom.slat_panel
+    "C_oak_slats": dict(tex="oak_slats", base=(0.55, 0.36, 0.2), rough=0.6, matt=True, nor_strength=0.8),
     "C_roof_metal_seam": dict(tex="roof_metal_seam", scale=0.2, base=(0.22, 0.24, 0.26), rough=0.7),
     "C_wall_slate": dict(tex="wall_slate", scale=0.5, base=(0.25, 0.25, 0.26), rough=0.85),
     # Modern villa (user's picture, 2026-11-26): travertine cladding panels with dark joints on the bay,
@@ -112,9 +115,10 @@ RECIPES = {
     # Coursed sandstone blocks (user's picture, 2026-11-26; replaced the old ashlar): ~3.2 x 1.6 m per
     # repeat, normal / roughness made from the picture (stones proud, joints sunk), normal pushed up
     # The user's limestone photos (2026-11-28, tools/make_limestone_textures.py): a fine-textured render and
-    # rock-faced blocks in a random bond (5 courses, ~31 cm each, per 1.55 m tile). Facades and the podium.
+    # rock-faced blocks in a random bond (5 courses per tile). Facades, the podium, the fire pit lounge. The tile was
+    # 1.55 m (~31 cm courses); the user (2026-11-29) wanted the blocks 1.5x smaller: 1.03 m (~21 cm courses).
     "C_limestone_fine": dict(tex="limestone_fine", scale=1.0, base=(0.86, 0.84, 0.8), rough=0.85),
-    "C_limestone_blocks": dict(tex="limestone_blocks", scale=1 / 1.55, base=(0.86, 0.84, 0.8), rough=0.85),
+    "C_limestone_blocks": dict(tex="limestone_blocks", scale=1.5 / 1.55, base=(0.86, 0.84, 0.8), rough=0.85),
     # the old wooden bridge's deck far away (LOD2/3): the fence planks, dark gaps (tools/make_bridge_textures.py)
     "C_bridge_deck_lod": dict(tex="bridge_deck_wood", base=(0.42, 0.37, 0.31), rough=0.88, matt=True),
     "C_villa_ashlar": dict(tex="villa_ashlar", scale=(1 / 3.2, 1 / 1.6), base=(0.8, 0.72, 0.58), rough=0.8,
@@ -473,14 +477,34 @@ _SPECIAL = {
     "C_shrub_light": lambda n: _new(n, (0.1, 0.22, 0.05), 0.8)[0],
     "C_mulch": lambda n: _new(n, (0.08, 0.055, 0.04), 0.95)[0],
     "C_cushion": lambda n: _new(n, (0.85, 0.83, 0.78), 0.85)[0],
+    "C_cushion_grey": lambda n: _new(n, (0.16, 0.16, 0.155), 0.9)[0],            # the fire pit lounge's chairs
+    # the outdoor kitchen's worktops (user's picture, 2026-11-29): smooth poured mid-grey concrete, a fine grain
+    "C_kitchen_concrete": lambda n: _build_smooth(n, (0.25, 0.25, 0.255), 0.6, 0.06),
+    "C_fire": lambda n: _build_glow(n, (1.0, 0.3, 0.04), 1.6),                   # flame cards: orange outside
+    "C_fire_core": lambda n: _build_glow(n, (1.0, 0.62, 0.15), 2.4),              # ... yellow tongues inside
+    "C_lava_rock": lambda n: _new(n, (0.11, 0.045, 0.03), 0.95)[0],
     "C_cottage_pile": lambda n: _build_metal(n, (0.09, 0.07, 0.06), 0.75, 0.5),      # rusty steel piles
     "C_bridge_steel": lambda n: _build_metal(n, (0.42, 0.43, 0.44), 0.45, 0.7),       # galvanised railings, lamps
 }
 
 
+# Recipes whose texture size changed after files were made with them: ensure() brings the file's own copy to the
+# recipe's size (only these, so a scale someone set by hand in a file is left alone).
+RESCALED = ("C_limestone_blocks",)        # 2026-11-29: 1.5x smaller blocks
+
+
+def _sync_scale(mat, r):
+    sx, sy = r["scale"] if isinstance(r["scale"], tuple) else (r["scale"], r["scale"])
+    for node in mat.node_tree.nodes if mat.node_tree else ():
+        if node.bl_idname == "ShaderNodeMapping":
+            node.inputs["Scale"].default_value = (sx, sy, 1.0)
+
+
 def ensure(name):
     """The scene material `name`: reuse the file's own copy, else build it."""
     mat = bpy.data.materials.get(name)
+    if mat and name in RESCALED:
+        _sync_scale(mat, RECIPES[name])
     if mat and name in PAINT_SPECS:
         from .paint import VERSION, peel_material
         if mat.get("paint_version") != VERSION:      # an older peeling-paint setup: rebuild in place

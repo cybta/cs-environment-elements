@@ -26,7 +26,7 @@ CUBE = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [1, 5, 7, 3], [0
 class PODIUM_Settings(PropertyGroup):
     enabled: BoolProperty(name="Raised Podium", default=False,
                           description="Lift the house onto a solid stone podium with steps and a terrace round it")
-    show: BoolProperty(name="Show", default=True)
+    show: BoolProperty(name="Show", default=False)     # the expander starts closed (user, 2026-11-29)
     height: FloatProperty(name="Height (m)", default=1.2, min=0.3, max=4.0, step=10,
                           description="How far the podium lifts the house above the ground")
     margin: FloatProperty(name="Terrace Front/Back (m)", default=1.5, min=0.0, max=8.0, step=10,

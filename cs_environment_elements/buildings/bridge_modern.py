@@ -252,7 +252,7 @@ class ModernBridge:
         if col_top - ground < 0.3:
             return 0
         cap_len = 2 * self.g_bot + 0.8
-        self.P.box(p + UP * (cap_top - p.z - CAP_H / 2), r, th, cap_len, CAP_W, CAP_H, CONC, uv="metric")
+        bg.rounded_block(self.P, p, r, th, cap_len, CAP_W, cap_top - CAP_H, cap_top, CONC, 0.06)   # corners rounded
         rad = thick / 2
         hl = max(across / 2 - rad, 0.05)
         seg = 8
@@ -280,8 +280,7 @@ class ModernBridge:
             return
         h = top - ground + BURY
         c = p + th * ((front - back) / 2) + r * ((x0 + x1) / 2)
-        c.z = top - h / 2
-        self.P.box(c, r, th, x1 - x0, back + front, h, CONC, uv="metric")
+        bg.rounded_block(self.P, c, r, th, x1 - x0, back + front, top - h, top, CONC, 0.06)
 
 
 def build(g, path, ground, rng):

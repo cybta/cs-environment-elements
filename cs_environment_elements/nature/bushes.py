@@ -1,11 +1,23 @@
-"""Bush growth rules. A bush has no wood: it is a rosette of leaf cards that start close
-together near the ground and open up towards the top, with flower cards sitting on the crown."""
+"""Bush growth rules. A bush has no wood: leaf cards cover a dome, flower cards sit on it.
+
+Reworked 2026-11-30 (user: "huge and not really organized, empty in one place... make it smaller and more appealing"):
+the old one rooted ~90 half-metre cards in a patch at the ground and aimed them at the outline, which left the top
+hollow, a notch where the spiral thinned and flowers floating past the leaves. Now:
+
+  - leaves spread evenly over a half-ellipsoid dome by a golden spiral (equal area per leaf, the top included), three
+    quarters on the outside, a quarter as an inner layer so the dome is not see-through;
+  - each leaf lies along the dome, its face outward, its tip running out and down the slope like a shrub's, its
+    stem well inside (so the leaves round the top cross over it and close it);
+  - leaves a size that follows the bush (0.3 x (height + half the width)), so a bush is many small leaves;
+  - flowers spread over the upper dome just inside the leaves' tips, facing out;
+  - the dome is shrunk by half a leaf, so the bush comes out at the Height and Width set.
+"""
 
 import math
 
 import numpy as np
 
-from .skeleton import GOLDEN_ANGLE, UP, Skeleton, lerp
+from .skeleton import GOLDEN_ANGLE, UP, Skeleton
 
 LEAF, FLOWER = 0, 1                 # cells of the bush texture, and the card each anchor uses
 
@@ -14,47 +26,47 @@ def grow_bush(p, rng):
     H = p["height"]
     rx = 0.5 * p["canopy"]
     sk = Skeleton()
+    size = 0.3 * (H + rx)                               # a leaf's length
+    h_in, r_in = max(H - 0.45 * size, 0.3 * H), max(rx - 0.45 * size, 0.3 * rx)
 
     def reach(tilt):
-        """Distance from the base to the crown outline (half an ellipsoid), `tilt` from vertical."""
-        return 1.0 / math.sqrt((math.sin(tilt) / rx) ** 2 + (math.cos(tilt) / H) ** 2)
+        """Distance from the centre to the (shrunk) dome, `tilt` from vertical."""
+        return 1.0 / math.sqrt((math.sin(tilt) / r_in) ** 2 + (math.cos(tilt) / h_in) ** 2)
 
-    def to_outline(base, d):
-        """Distance from `base` along unit vector `d` to the crown outline."""
-        scale = np.array([1.0 / rx, 1.0 / rx, 1.0 / H])
-        o, v = base * scale, d * scale
-        a, b, c = float(v @ v), float(o @ v), float(o @ o) - 1.0
-        return (-b + math.sqrt(max(b * b - a * c, 0.0))) / a
+    def frame(tilt, az):
+        out = np.array([math.cos(az), math.sin(az), 0.0])
+        nrm = out * math.sin(tilt) + UP * math.cos(tilt)            # out of the dome
+        down = out * math.cos(tilt) - UP * math.sin(tilt)           # down the slope
+        return nrm, down
 
-    # Leaves: rooted over a patch of ground round the centre, upright in the middle and
-    # leaning further out towards the rim. Each card also arches away from the centre (the
-    # card's tip droop), which opens the bush up at the top.
-    count = max(8, round(90 * p["density"]))
-    patch = 0.5 * rx
-    for i in range(count):
-        t = math.sqrt((i + rng.uniform(0.2, 0.8)) / count)
-        tilt = math.radians(lerp(6.0, 58.0, t) + rng.uniform(-8.0, 8.0))
-        azimuth = i * GOLDEN_ANGLE + rng.uniform(-0.4, 0.4)
-        out = np.array([math.cos(azimuth), math.sin(azimuth), 0.0])
-        base = out * (patch * t) + UP * rng.uniform(0.0, 0.05 * H)
-        d = out * math.sin(tilt) + UP * math.cos(tilt)
-        length = to_outline(base, d) * rng.uniform(0.75, 1.0)
-        flip = -1.0 if rng.random() < 0.5 else 1.0
-        sk.leaf(base, d, (length * flip, length, length),
-                roll=rng.uniform(-0.45, 0.45), variant=LEAF)
+    count = max(12, round(80 * p["density"]))
+    shell = round(count * 0.75)
+    for layer, (n, depth, start) in enumerate(((shell, (0.86, 0.98), 0.0), (count - shell, (0.45, 0.65), 1.3))):
+        for k in range(n):
+            z = 1.0 - (k + 0.5) / n * 0.9                           # cos(tilt): even area, top to 84 deg
+            tilt = math.acos(z) + math.radians(rng.uniform(-4.0, 4.0))
+            az = start + k * GOLDEN_ANGLE + rng.uniform(-0.25, 0.25)
+            nrm, down = frame(tilt, az)
+            pos = nrm * reach(tilt) * rng.uniform(*depth)
+            L = size * rng.uniform(0.85, 1.15) * (0.85 if layer else 1.0)
+            d = down * 0.65 + nrm * 0.4 + UP * (0.1 + 0.25 * math.sin(tilt))   # top ~37 deg up, sides ~33 down
+            d = d / np.linalg.norm(d)
+            base = pos - d * (L * 0.6)                       # the stem well inside: the top closes
+            base[2] = max(base[2], 0.0)
+            flip = -1.0 if rng.random() < 0.5 else 1.0
+            sk.leaf(base, d, (L * flip, L, L), roll=rng.uniform(-0.45, 0.45), up=tuple(nrm), variant=LEAF)
 
-    # Flowers: flat on the crown, facing outward. Low ranks, so a tight budget drops them last.
+    # Flowers: on the upper dome, on the leaves' surface, facing out. Low ranks, so a tight budget drops them last.
     flowers = p["flowers"]
     for k in range(flowers):
-        tilt = math.radians(lerp(5.0, 56.0, math.sqrt((k + rng.uniform(0.2, 0.8)) / flowers)))
-        azimuth = k * GOLDEN_ANGLE + rng.uniform(-0.5, 0.5) + 1.0
-        out = np.array([math.cos(azimuth), math.sin(azimuth), 0.0])
-        side = np.array([-out[1], out[0], 0.0])
-        normal = out * math.sin(tilt) + UP * math.cos(tilt)
+        z = 1.0 - (k + 0.5) / flowers * 0.55                        # top to ~63 deg
+        tilt = math.acos(z) + math.radians(rng.uniform(-5.0, 5.0))
+        az = k * GOLDEN_ANGLE + 0.7 + rng.uniform(-0.3, 0.3)
+        nrm, down = frame(tilt, az)
+        side = np.cross(nrm, down)
         spin = rng.uniform(0.0, 2.0 * math.pi)
-        tangent = side * math.cos(spin) + np.cross(normal, side) * math.sin(spin)
-        size = 0.17 * p["canopy"] * rng.uniform(0.65, 1.2)
-        sk.leaf(normal * reach(tilt) * rng.uniform(0.74, 0.88), tangent, (size, size, size),
-                roll=rng.uniform(-0.3, 0.3), rank=rng.uniform(0.0, 0.45), up=tuple(normal),
-                variant=FLOWER)
+        tangent = down * math.cos(spin) + side * math.sin(spin)
+        fs = 0.7 * size * rng.uniform(0.8, 1.15)
+        sk.leaf(nrm * (reach(tilt) * 0.93 + 0.05 * size), tangent, (fs, fs, fs), roll=rng.uniform(-0.3, 0.3),
+                rank=rng.uniform(0.0, 0.45), up=tuple(nrm), variant=FLOWER)
     return sk

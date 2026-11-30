@@ -68,7 +68,7 @@ SPECIES = {
 SPECIES["BUSH"] = dict(
     label="Flowering Bush", bush=True,
     description="Leaves that start close together at the ground and open up at the top, with flowers",
-    height=0.7, bole=0.0, canopy=1.1, trunk_radius=0.05, twist=0.0, lean=0.0,
+    height=0.5, bole=0.0, canopy=0.6, trunk_radius=0.05, twist=0.0, lean=0.0,
     tri_min=200, tri_max=700, sides=6, segment=0.1, bark_v=1.0, bark_u=1)
 # Maple colour variants. "mix" is the share of foliage cards using each cell of the leaf
 # atlas (green, pale, red); the cells are spread over the crown in patches, not card by card.

@@ -34,22 +34,27 @@ class Item:
     `extra`: an optional attachment (another Item, mount KEEP, modelled round the same
     origin) that the panel offers as a checkbox and parents to the placed piece.
     `variants`: optional [(key, label, objects)] the same piece comes in (e.g. a roof material each), offered as a
-    list named `variant_label`; the first is the default. `pick(key)` -> the Item for one of them."""
+    list named `variant_label`; the first is the default. `pick(key)` -> the Item for one of them.
+    `panel`: draw(layout, context) of a generator shown as this piece (file None): the panel draws it instead of the
+    Add button, and Add All leaves it out (props: the garden table, built to size).
+    `lods`: the piece gets LOD1-3 like a generated thing: its top object in the file is an empty, its parts carry
+    buildings/lod.py's properties (lod_from stand-ins, lod_keep...), and each copy stands in its own collection."""
 
     def __init__(self, key, label, file, objects=None, mount=FLOOR, note="", name=None, extra=None,
-                 variants=None, variant_label="Variant"):
+                 variants=None, variant_label="Variant", panel=None, lods=False):
         self.key, self.label, self.file = key, label, file
         self.objects, self.mount, self.note = objects, mount, note
         self.name = naming.slug(name or key)
         self.extra = extra
         self.variants, self.variant_label = variants or [], variant_label
+        self.panel, self.lods = panel, lods
 
     def pick(self, variant):
         if not self.variants:
             return self
         key, label, objects = next((v for v in self.variants if v[0] == variant), self.variants[0])
         return Item(f"{self.key}_{key.lower()}", f"{self.label}, {label}", self.file, objects, self.mount, self.note,
-                    f"{self.name}-{key.lower().replace('_', '-')}", self.extra)
+                    f"{self.name}-{key.lower().replace('_', '-')}", self.extra, lods=self.lods)
 
 
 # --------------------------------------------------------------------------
@@ -221,6 +226,24 @@ def place(item, folder, coll, location, rotation=0.0):
         ob.name = part
     root["cs_asset"] = item.key
     return root
+
+
+def with_lods(context, root, parent):
+    """A placed piece of an Item with `lods`: into its own collection under `parent`, marked for buildings/lod.py (as
+    props/generated.root_for does), its far stand-ins hidden and LOD1-3 built (if they are on)."""
+    from ..buildings import lod_ui
+    coll = bpy.data.collections.new(root.name)
+    coll["roomgen_prop"] = True
+    parent.children.link(coll)
+    for ob in _tree(root):
+        for c in list(ob.users_collection):
+            c.objects.unlink(ob)
+        coll.objects.link(ob)
+        if ob.get("lod_from"):
+            ob["lod"] = -1
+            ob.hide_render = True
+            ob.hide_set(True)
+    lod_ui.after_build(context, root)
 
 
 def bounds(root):

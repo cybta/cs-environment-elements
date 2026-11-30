@@ -169,6 +169,7 @@ class TREEGEN_OT_rock_bake(bpy.types.Operator):
 
 class TREEGEN_PT_rocks(bpy.types.Panel):
     bl_label = "Rock Generator"
+    bl_options = {"DEFAULT_CLOSED"}        # every collapsible panel starts closed (user, 2026-11-29)
     bl_idname = "TREEGEN_PT_rocks"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"

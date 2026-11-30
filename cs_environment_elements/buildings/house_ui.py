@@ -138,6 +138,7 @@ class HOUSEGEN_OT_preset(Operator):
 
 class HOUSEGEN_PT_panel(Panel):
     bl_label = "House Generator"
+    bl_options = {"DEFAULT_CLOSED"}        # every collapsible panel starts closed (user, 2026-11-29)
     bl_idname = "HOUSEGEN_PT_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"

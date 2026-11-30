@@ -14,6 +14,9 @@ _LAUNDRY = "garden/clothesline.blend"
 _WOODSHED = "garden/woodshed.blend"
 _LAMPS = "lamps/street_lamps.blend"              # tools/props/build_street_lamps.py (the bridge's lamp)
 _PERGOLAS = "garden/pergolas.blend"              # tools/props/build_pergolas.py
+_KIDS = "garden/kids_house.blend"                 # tools/props/build_kids_house.py
+_LIGHT = "garden/garden_light.blend"              # tools/props/build_garden_light.py
+_MODERN = "garden/modern_furniture.blend"        # tools/props/build_modern_furniture.py
 
 
 _LAMP = Item("pole_old_lamp_kit", "Street Lamp", _POLE, ["ElectricPoleOldLampKit"], mount=KEEP,
@@ -24,6 +27,24 @@ def _roofs(shape):
     """The roofed pergolas come in every roof of the houses (build_pergolas.py: <shape>_<Key>)."""
     from ..core import neighborhood_materials as nm
     return [(k, label, [f"{shape}_{k.title()}"]) for k, label, _m in nm.ROOFS + nm.SHINGLES + nm.METAL_ROOFS]
+
+
+def _table_panel(layout, context):
+    from . import table
+    table.draw(layout, context)
+
+
+def _planter_panel(layout, context):
+    from . import planter
+    planter.draw(layout, context)
+
+
+def _plantation(fn):
+    """The panel of one of props/plantation.py's generators."""
+    def draw(layout, context):
+        from . import plantation
+        getattr(plantation, fn)(layout, context)
+    return draw
 
 
 def _pole(key, label, obj):
@@ -82,6 +103,17 @@ KINDS = [
                      note="Spout to the front (-Y)"),
                 Item("wooden_crate", "Wooden Crate", _GARDEN, ["WoodenCrate"], name="crate-old"),
                 Item("concrete_block", "Concrete Block", _GARDEN, ["ConcreteBlock"], name="block-concrete")],
+        "NEW": [Item("kids_house", "Kids House", _KIDS, ["KidsHouse"], mount=KEEP, name="kids-house-new", lods=True,
+                     note="2.2 x 2.35 m, porch to the front (-Y), both door leaves open about Z")],
+    }),
+    ("PLANTATION", "Plantation", "OUTLINER_OB_FORCE_FIELD", {     # props/plantation.py: built to size
+        "ANY": [Item("greenhouse_gable", "Greenhouse", None, name="greenhouse-gable",
+                     panel=_plantation("draw_greenhouse"),
+                     note="Oak frame, polycarbonate, solar panels on the roof, door to -Y"),
+                Item("greenhouse_leanto", "Lean-To Greenhouse", None, name="greenhouse-leanto",
+                     panel=_plantation("draw_leanto"), note="Glass, against a wall at +Y, shelves of seed trays"),
+                Item("raised_beds", "Raised Beds", None, name="bed-raised", panel=_plantation("draw_beds"),
+                     note="One bed or a kitchen garden of them, planted")],
     }),
     ("YARD", "Yard Furniture", "OUTLINER_OB_GREASEPENCIL", {      # tools/props/build_yard_furniture.py
         "OLD": [Item("yard_table_old", "Slat Table on Blocks", _YARD, ["YardTableOld"], name="table-old-yard",
@@ -97,8 +129,22 @@ KINDS = [
                 Item("wash_tub", "Wash Tub", _LAUNDRY, ["WashTub"], name="tub-wash-old"),   # build_clothesline.py
                 Item("woodshed_old", "Firewood Shed", _WOODSHED, ["WoodshedOld"], name="woodshed-old",
                      note="3 x 1 m, open front to -Y, full of split logs")],
-        "NEW": [Item("woodshed_new", "Firewood Shed", _WOODSHED, ["WoodshedNew"], name="woodshed-new",
-                     note="3 x 1 m fresh pine, open front to -Y, full of split logs")],   # build_woodshed.py
+        "NEW": [Item("bench_modern", "Garden Bench", _MODERN, ["BenchModern"], name="bench-new-garden",
+                     note="1.8 m oak slats on black steel loop legs, seat 0.45 m"),
+                Item("sofa_modern_3", "Garden Sofa, 3 Seats", _MODERN, ["SofaModern3"], name="sofa-new-garden-3seat",
+                     note="1.96 x 0.82 m, slatted back in an oak border, grey cushions, front to -Y"),
+                Item("chaise_longue_modern", "Chaise Longue", _MODERN, ["ChaiseLongueModern"],
+                     name="chaise-longue-new", note="2.0 x 0.7 m, backrest raised 40 deg to +Y, cushions"),
+                Item("outdoor_kitchen_modern", "Outdoor Kitchen", _MODERN, ["OutdoorKitchenModern"],
+                     name="kitchen-new-outdoor", note="3.27 x 0.65 m: sink, gas grill, storage; front to -Y"),
+                Item("garden_table", "Table (Coffee / Dining)", None, name="table-garden", panel=_table_panel,
+                     note="Built to size: coffee 40 cm or dining 75 cm high"),     # props/table.py
+                Item("armchair_modern", "Armchair", _MODERN, ["ArmchairModern"], name="armchair-new-garden",
+                     note="Matches the sofa (and the fire pit lounge's): slatted back in an oak border, front to -Y"),
+                Item("woodshed_new", "Firewood Shed", _WOODSHED, ["WoodshedNew"], name="woodshed-new",
+                     note="3 x 1 m fresh pine, open front to -Y, full of split logs"),    # build_woodshed.py
+                Item("garden_light", "Garden Light", _LIGHT, ["GardenLight"], mount=KEEP, name="lamp-new-garden",
+                     lods=True, note="0.84 m bollard, its light to the front (-Y)")],
     }),
     ("BINS", "Bins", "TRASH", {                                   # tools/props/build_wheelie_bin.py
         "ANY": [Item("wheelie_bin_green", "Wheelie Bin, Green", _BIN, ["WheelieBinGreen"], mount=KEEP,
@@ -113,5 +159,9 @@ KINDS = [
                      name="gravel-pile-small", note="About 1.5 x 1 m, 0.25 m high"),
                 Item("gravel_spill", "Gravel Spill", _RUBBLE, ["GravelSpill"], mount=KEEP,
                      name="gravel-spill", note="A low spread of gravel, about 2.2 x 1.5 m")],
+    }),
+    ("PLANTERS", "Planters & Pots", "OUTLINER_OB_HAIR", {           # props/planter.py: built to size
+        "ANY": [Item("planter", "Planter", None, name="planter", panel=_planter_panel,
+                     note="7 shapes, 17 materials, any size, planted or empty")],
     }),
 ]

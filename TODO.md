@@ -219,9 +219,97 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
       loungers, an Intex-style above-ground pool (round and rectangular frame pools, with its ladder), parasols,
       outdoor sofa set, planters, BBQ grill... Placeable props in the Props section (with LODs), NOT generated into
       the villas: the user places props by hand (see the villa notes)
+  - [x] Garden sofa + new armchair (2026-11-29, user's pictures: "replace our bench with these, the back as a single box
+        with just a material and the border 4 sections thicker than the stripes"): Yard Furniture > New: Garden Sofa,
+        3 Seats (replaces Garden Bench with Back) and Armchair (new design; also the fire pit lounge's). Chunky steel side
+        loops, oak armrest pads, steel front rail, oak aprons; the back = one thin box with the slat picture (C_oak_slats,
+        `tools/make_slat_textures.py`: oak boards from villa_cladding, dark gaps, normal map) in a 4-piece oak border
+        (4.5 cm thick vs the panel's 2 cm); the seat a slat panel too; level slats + a steel strap on the sofa, upright on
+        the armchair; grey cushions per seat. `props/furniture_geom.seating / sofa / armchair / slat_panel`. Armchair
+        844 -> 616 tris, sofa 1404 (mostly cushions)
+        The chaise longue the same way (user, same day): its bed and backrest each a slat panel in the thick oak border
+        (`furniture_geom.bordered_panel`), 984 -> 828 tris. The fire pit lounge's built-in benches too (user, same day):
+        backrest = one bordered slat panel from the seat up to the cap (no stone showing above or below), seat the same
+  - [x] Soft stone corners (user, 2026-11-29: "chamfer the vertical corners of the rock type things"): stone / concrete
+        blocks are `bridge_geom.rounded_block` (4 cm radius, 2 steps, smooth, U wrapping round so no texture seam at the
+        corner): the fire pit lounge's walls, pillars, seat bases and pit ring (one block + an inner hole), the modern
+        bridge's abutments and pier caps (6 cm). The lounge's caps (user, same day): fine limestone (C_limestone_fine, from
+        tools/sources/limestone_fine.jpg), in pieces (~1 m along the walls, one per pillar, four on the pit, 4 mm joints;
+        one whole slab was tried and undone), each `bridge_geom.eased_solid` (top edges chamfered 1 cm).
+  - [x] UI (user, 2026-11-29): every collapsible panel starts closed (DEFAULT_CLOSED; the podium's expander off) except
+        the CS Environment section switch. Blender keeps the open / closed state already saved in a file or layout. Not yet: the modern fence's block pillars / caps (block_uv + fence_merge + cards),
+        the villas' stone zones. Option still open for steel / oak: an edge shader (no topology change)
+  - [x] Outdoor kitchen (2026-11-29, user's picture): Yard Furniture > New > Outdoor Kitchen, 3.27 x 0.65 m, worktop 0.9 m:
+        sink module (concrete basin, black gooseneck tap, towel rail + hooks), gas grill module (rounded hood, handle,
+        thermometer, 5 knobs, 2 drawers), storage module (slatted door, open shelves with firewood, side-burner lid);
+        steel frames on a plinth, oak slat doors in the thick border, smooth grey concrete worktops (C_kitchen_concrete).
+        `props/kitchen_geom.py`, 3390 tris
+  - [x] Garden table, built to size (2026-11-29; replaced the fixed coffee table): Props > New > Yard Furniture >
+        "Table (Coffee / Dining)" draws its own panel (`library.Item(panel=...)`, `props/table.py`). Coffee: 40 cm,
+        length / width 0.70-1.30 m. Dining: 75 cm, Rectangular / Square / Round, sizes from the user's chart (4 / 6 /
+        8 / 10-12 people buttons = the middle of each range; the panel shows how many it seats). Rectangular / square:
+        the chairs' steel loops, top = slat panel in the oak border; round: oak rim + slat disc on a steel pedestal
+        with a crossed foot. Root table-garden-coffee / -dining-<n>, LODs. No dining chair: the armchair goes with it (user, 2026-11-30)
+  - [x] Planters & pots, built to size (2026-11-30, user: "nothing movable for terraces or entrances... multiple
+        material for it"): Props > Planters & Pots (`props/planter.py`, `planter_build.py`, `planter_plants.py`,
+        `planter_mats.py`). 7 shapes (square, trough, tapered, cylinder, classic pot, rounded, bowl) with S-XL sizes;
+        17 materials: concrete (grey / light / dark), terrazzo, terracotta, corten (own textures,
+        `tools/make_planter_textures.py`), glazed ceramic and painted metal in any colour, black steel, oak and dark oak
+        (boards in steel corners / staves in hoops), render, travertine, limestone, slate, stacked stone, ashlar. Ground
+        / plinth / legs (steel or oak); soil / mulch / gravel; plant: none, fern, grass, flowering bush, clipped ball /
+        cone / ball on a stem / hedge (no wind); the clipped ones' cores and LOD2-3 wear the hedge's leaves
+        (user, 2026-11-30). "Material to Selected" repaints every selected planter. LODs: new lod.py
+        flags lod_cutout (leaf cards never culled), lod_smooth and lod_nocull (the soil); other things' LODs unchanged. No dining chair: the
+        armchair is used at the dining table (user, 2026-11-30)
+  - [x] Garden path on a curve (2026-11-30, user: "can we generate paths on a bezier"): Props > Garden Path
+        (`props/garden_path.py` panel + Live Update, `props/path_build.py` geometry; shown under Old and New). Stones =
+        flagstones fitted like a puzzle (C_path_rock, `tools/make_path_textures.py`), or Slabs; 3 stone and 6 slab
+        materials. Any Bezier / NURBS / poly curve, forks, Alt+S = width, lies on the scene or at the curve's height.
+        Root path-stones-<n> / path-slabs-<n>; LOD2-3 are only the tops. 10 m default: 2110 / 2097 / 89 / 89 tris.
+        Fixed same day: closed curves meet with an even joint (they overlapped); the sliders change a path only while it
+        is selected, Generate never touches an unselected one
+    - [ ] Wide slabs (about 2 m) with Irregular near 0.8 can touch at a corner (a few cm2): their random turn isn't
+          limited by the gap
+  - [x] Kids house (2026-11-30, user: "I want to add it to the plugin to be a part of the plugin same as
+        everything else"): Props > New > Garden & Yard > Kids House. Modelled in the game project
+        (`ref/3D Models/garden`), its scripts copied to `tools/props/kids_house/`, built by
+        `tools/props/build_kids_house.py` -> `props/assets/garden/kids_house.blend`. Root kids-house-new-<n> (door leaves
+        on their hinges: negative local Z opens them) 2131 / 1505 / 947 / 625 tris.
+        Garden light: a prop of its own (user, same day: "not a part of the Kids house"): Props > New > Yard Furniture >
+        Garden Light, `tools/props/build_garden_light.py` -> `garden_light.blend`, lamp-new-garden-<n> 132 / 124 / 24 / 24.
+        Catalog pieces can have LODs now: `library.Item(lods=True)` (`library.with_lods`). `Catalog.items` = ANY pieces +
+        the style's own (a kind with ANY ignored its NEW ones)
+  - [x] Fire pit lounge (2026-11-29, user's picture: "create this section, use the current materials"): Props > "Fire
+        Pit Lounge" panel (`props/firepit.py`, `props/firepit_build.py`): raised paved patio (Stone Tiles / Travertine /
+        Pavers), built-in benches L / U / Straight / None (stone back wall, oak slat backrest, oak seat on a steel frame
+        over a recessed stone base, pillars at the free ends with step lights, grey cap slabs = C_fence_block one tile
+        each), Stone = Stacked / Ashlar / Dark Slate / Limestone Blocks, square stone fire pit (size, height) with lava
+        rocks and orange / yellow flame cards (new C_fire, C_fire_core, C_lava_rock), 0-4 armchairs facing the pit (kept
+        clear of the side benches). LODs: Details / Flames kept whole, rocks LOD0-1. The armchair is also a catalog piece
+        (Yard Furniture > New > Armchair; `props/furniture_geom.armchair`, C_cushion_grey)
+  - [x] Modern bench + chaise longue (2026-11-29, user: "a modern bench for the backyard and a modern chaise
+        longue"): Props > Yard Furniture > New: Garden Bench (1.8 m backless), Garden Bench with Back, Chaise Longue
+        (2.0 x 0.7 m, backrest 40 deg to +Y, cushions + head pillow); anthracite steel + oak slats like the pergolas
+        (`props/pergola_build.oak_slat`), C_cushion. `tools/props/build_modern_furniture.py` ->
+        `props/assets/garden/modern_furniture.blend`. No LODs (catalog props have none yet, see Phase 3)
+  - [x] Intex-style frame pool (2026-11-29, user: "8 sides, specify the diameter, blue fabric"): a generator, not a
+        catalog piece: Props > "Swimming Pool" panel (`props/pool.py`, `props/pool_build.py`). Sides (default 8),
+        Diameter across the corners (the panel shows the width across the sides; size buttons 10'-20'), Wall Height,
+        Fabric colour (default Intex blue; one material per colour, the liner a lighter tint, a canvas weave normal
+        map), Bulge between the legs, Water + Fill, Ladder (A-frame on the -Y side), Filter Pump + hoses, Ground
+        Cloth. Root pool-intex-<n> in Props / <name> (tagged roomgen_prop); LODs: wall / water / cloth every level,
+        frame, ladder and pump kept whole up to LOD2, gone at LOD3 (4.88 m pool 3.1k / 2.0k / 2.0k / 0.7k tris)
 
 ## Phase 5 — Nature additions
 
+- [x] Hedge, built to size (2026-11-30, user's hedge.png: "a chamfered box inside of a chamfered box on all edges and
+      add some posters sticking out on some of the places"): Nature > Bushes > Hedge (`nature/hedge.py`). Outer box cut
+      out, an inward-facing darker lining (no see-through), leaf sprig cards in patches over the
+      faces and along the edges; length / width / height / chamfer / leaf size / cards / stick out. Same day, user: inner box
+      removed, more cards on the top (Cards on Top, x3, every 7th left out); flat cards (2 tris), 10 top cards
+      per metre kept at LOD2. Textures:
+      `tools/make_hedge_textures.py` (seamless tile + sprigs made of 14 leaves traced from the picture). LODs: cards
+      halved at LOD1, one 42-tri box from LOD2; new lod.py flag lod_normals. No wind yet; straight boxes only
 - [ ] Bushes and hedges (hedges double as fences)
 - [ ] Flowers and grass tufts
 - [ ] Fallen logs, stumps; seasonal tree variants (autumn, bare)
@@ -242,7 +330,17 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
       5- and 6-sided ones now have a 30 deg roof like the houses' hip roofs (a face per side up to a peak + finial,
       35 cm eaves, oak boards under steel hip rafters, hip caps), in every house roof (red / dark / teal tiles, brick /
       black shingles + their edge strips, standing-seam metal): one object each, picked by the panel's **Roof** list
-      (`library.Item(variants=...)`, `asset_ui` "variant"). Still open: sizes / an all-timber version, if wanted
+      (`library.Item(variants=...)`, `asset_ui` "variant").
+      **Any size (user, 2026-11-29: "an input for diameter"):** Props > **Pergola** panel (`props/pergola.py`,
+      geometry in `props/pergola_build.py`, which build_pergolas.py now uses too: the catalog's 13 objects come out
+      identical). Sides 4-12, Diameter across the corners (panel shows side length, width across the sides, posts),
+      Clear Height, Top = Roof (any house roof, pitch 10-45 deg) or Slats (clipped to any polygon); posts between the
+      corners on sides over 4 m. **Wooden platform** (user, same day: "60 cm with 4 stairs; with 5 or 6 sides the
+      stairs along the sides"): oak deck 25 cm past the frame, height 0.6, Steps 3 (treads below the deck; the user
+      counted the deck as the 4th stair: 4 rises of 15 cm, 28 cm deep), Stairs Auto (square: one flight across the front -Y side; 5+ sides: a ring of steps along
+      every side, mitred) / Front / All Sides. Root pergola-new-<shape>-<n> in Props (roomgen_prop), LODs with every
+      part kept (lod_keep: LOD3 would drop the posts). Shared root / rebuild / settings code: `props/generated.py`
+      (the pool uses it too). Still open: an all-timber version, if wanted
 - [ ] Gates, driveways
 - [ ] Porch, balcony, awning, chimney options
 - [ ] Swappable window / door library, old and new

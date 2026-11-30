@@ -18,8 +18,13 @@ swapped for one alpha-cut quad per run.
 Stand-ins: a generator can hand over its own far version of a part. A child mesh with lod_to=N
 (custom property) is used only up to LOD N; one with lod_from=N is a stand-in: never shown at LOD0
 (tagged lod=-1) and used from LOD N on (the old wooden bridge: separate boards up to LOD1, one slab with
-a picture of the boards from LOD2). lod_keep=True keeps every part of that mesh at every level, however
-small (a street lamp's head must not leave its pole behind).
+a picture of the boards from LOD2); with both, a stand-in for just those levels. lod_keep=True keeps every part of that mesh at every level, however
+small (a street lamp's head must not leave its pole behind). lod_mat="<material>" puts every face of that mesh in
+that material in the LODs (a greenhouse's see-through panels: opaque, tinted, instead of dark window glass).
+lod_cutout=True: leaf cards (pictures with holes, seen from both sides): never culled, and they hide nothing behind
+them. lod_smooth=<degrees> keeps that mesh's smooth shading in the LODs, creased where it turns more than that
+(the planters, 2026-11-30). lod_normals=True keeps that mesh's own custom normals in the LODs (the hedge).
+lod_nocull=True: solid, but its faces are never culled (a planter's soil: one face under a plant).
 
 Names follow the common engine convention: <root>_LOD1, <root>_LOD2, <root>_LOD3, all
 parented to the root empty; LOD0 objects are tagged lod=0 (custom property).
@@ -160,6 +165,9 @@ class Soup:
         self.verts, self.faces, self.uvs, self.mat_of = [], [], [], []
         self.wear = {}                     # face index -> per-loop WearUV
         self.mats = []
+        self.normals = {}                        # face -> its loops' custom normals (lod_normals)
+        self.nocull = set()                      # faces never culled, though solid (lod_nocull)
+        self.cutout, self.smooth = set(), {}     # faces never culled (lod_cutout); face -> crease degrees (lod_smooth)
 
     def mat_index(self, mat):
         if mat not in self.mats:
@@ -203,6 +211,10 @@ def gather(root, objs, spec, soup):
         wl = me.uv_layers.get(WEAR_UV)
         wl = wl.data if wl is not None else None
         slots = [s.material for s in ob.material_slots] or [None]
+        swap = ob.get("lod_mat")                     # see-through panels with their own far look (a greenhouse's)
+        if swap:
+            from ..core import neighborhood_materials as nm
+            swap = nm.ensure(swap)
         for p in me.polygons:
             pid = part[p.vertices[0]]
             if not keep[pid]:
@@ -212,11 +224,22 @@ def gather(root, objs, spec, soup):
                 if abs(n.dot(slim[pid])) < 0.9 and n.z < 0.5:
                     continue
             mat = slots[min(p.material_index, len(slots) - 1)]
-            if _is_glass(mat):
+            if swap:
+                mat = swap
+            elif _is_glass(mat):
                 mat = glass
             uvs = [uvl[li].uv for li in p.loop_indices] if uvl else [(0.0, 0.0)] * len(p.vertices)
             wear = [wl[li].uv for li in p.loop_indices] if wl else None
             soup.add_face([co[v] for v in p.vertices], uvs, mat, wear)
+            if ob.get("lod_normals"):
+                soup.normals[len(soup.faces) - 1] = [(rot @ me.corner_normals[li].vector).normalized()
+                                                     for li in p.loop_indices]
+            if ob.get("lod_nocull"):
+                soup.nocull.add(len(soup.faces) - 1)
+            if ob.get("lod_cutout"):
+                soup.cutout.add(len(soup.faces) - 1)
+            if ob.get("lod_smooth") and p.use_smooth:
+                soup.smooth[len(soup.faces) - 1] = int(ob["lod_smooth"])
 
 
 # --------------------------------------------------------------------------
@@ -235,10 +258,14 @@ def cull_hidden(soup):
     """Keep the faces some ray from outside can reach -> list of face indices."""
     if not soup.faces:
         return []
-    tree = BVHTree.FromPolygons(soup.verts, soup.faces, epsilon=0.0)
+    solid = [f for i, f in enumerate(soup.faces) if i not in soup.cutout] if soup.cutout else soup.faces
+    tree = BVHTree.FromPolygons(soup.verts, solid, epsilon=0.0) if solid else None
     ground = min(v.z for v in soup.verts) + 0.02
     keep = []
     for fi, f in enumerate(soup.faces):
+        if fi in soup.cutout or fi in soup.nocull:
+            keep.append(fi)
+            continue
         pts = [soup.verts[i] for i in f]
         n = _normal(pts)
         if n is None or max(p.z for p in pts) < ground:
@@ -306,15 +333,37 @@ def to_mesh(name, soup, faces):
     for m in soup.mats:
         me.materials.append(m)
     me.polygons.foreach_set("material_index", [soup.mat_of[fi] for fi in faces])
+    if soup.smooth:
+        me.polygons.foreach_set("use_smooth", [fi in soup.smooth for fi in faces])
 
     bm = bmesh.new()
     bm.from_mesh(me)
+    if soup.normals:
+        own = bm.loops.layers.float_vector.new("lod_normal")
+        for f, fi in zip(bm.faces, faces):
+            for lp, n in zip(f.loops, soup.normals.get(fi, ())):
+                lp[own] = n
+    if soup.smooth:
+        crease = bm.faces.layers.int.new("lod_crease")
+        for f, fi in zip(bm.faces, faces):
+            f[crease] = soup.smooth.get(fi, 0)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), use_dissolve_boundaries=False,
                              verts=bm.verts, edges=bm.edges, delimit={"MATERIAL", "UV"})
+    if soup.smooth:
+        for e in bm.edges:
+            if len(e.link_faces) != 2 or not all(f.smooth for f in e.link_faces) or \
+                    e.calc_face_angle(0.0) > math.radians(min(f[crease] for f in e.link_faces)):
+                e.smooth = False
+        bm.faces.layers.int.remove(crease)
     bm.to_mesh(me)
     bm.free()
+    if soup.normals:                                 # zero vectors = the faces without custom normals: automatic
+        attr = me.attributes["lod_normal"]
+        nors = [tuple(d.vector) for d in attr.data]
+        me.attributes.remove(attr)
+        me.normals_split_custom_set(nors)
     _drop_unused_materials(me)
     me.update()
     return me
@@ -380,7 +429,7 @@ def build(root, levels=(1, 2, 3)):
         spec["cards"] = spec["cards"] and bool(cards)
         spec["slim"] = spec["slim"] if cards else 0.0      # fences (they have cards); buildings keep their edges
         soup = Soup()
-        objs = [o for o in src if o.get("lod_to", 99) >= lv] + [o for o in stand_ins if o["lod_from"] <= lv]
+        objs = [o for o in src if o.get("lod_to", 99) >= lv] + [o for o in stand_ins if o["lod_from"] <= lv <= o.get("lod_to", 99)]
         gather(root, objs, spec, soup)
         faces = cull_hidden(soup)
         if spec["cards"]:
@@ -425,7 +474,8 @@ def roots(context, everything=False):
 
     def generated(o):
         return o.type == "EMPTY" and o.parent is None and any(
-            c.get("roomgen") or c.get("roomgen_fence") or c.get("roomgen_bridge") for c in o.users_collection)
+            c.get("roomgen") or c.get("roomgen_fence") or c.get("roomgen_bridge") or c.get("roomgen_prop")
+            for c in o.users_collection)
 
     if everything:
         return [o for o in context.scene.objects if generated(o)]
