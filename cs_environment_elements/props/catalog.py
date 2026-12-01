@@ -15,8 +15,15 @@ _WOODSHED = "garden/woodshed.blend"
 _LAMPS = "lamps/street_lamps.blend"              # tools/props/build_street_lamps.py (the bridge's lamp)
 _PERGOLAS = "garden/pergolas.blend"              # tools/props/build_pergolas.py
 _KIDS = "garden/kids_house.blend"                 # tools/props/build_kids_house.py
+_ARCHES = "garden/garden_arches.blend"            # tools/props/build_garden_arches.py
+_DOG = "garden/dog_house.blend"                    # tools/props/build_dog_house.py
 _LIGHT = "garden/garden_light.blend"              # tools/props/build_garden_light.py
 _MODERN = "garden/modern_furniture.blend"        # tools/props/build_modern_furniture.py
+# Light versions (user, 2026-11-30; tools/props/build_light_props.py): the normal pieces; the originals stay as the
+# "(High Detail)" pieces, last in their lists so the pieces before keep their places in saved files
+_HOSE_LIGHT = "garden/hose_light.blend"
+_WOODSHED_LIGHT = "garden/woodshed_light.blend"
+_BIN_LIGHT = "bins/wheelie_bin_light.blend"
 
 
 _LAMP = Item("pole_old_lamp_kit", "Street Lamp", _POLE, ["ElectricPoleOldLampKit"], mount=KEEP,
@@ -39,12 +46,26 @@ def _planter_panel(layout, context):
     planter.draw(layout, context)
 
 
+def _bed_panel(layout, context):
+    from ..nature import flower_bed
+    flower_bed.draw(layout, context)
+
+
 def _plantation(fn):
     """The panel of one of props/plantation.py's generators."""
     def draw(layout, context):
         from . import plantation
         getattr(plantation, fn)(layout, context)
     return draw
+
+
+_HOSE_HIGH = Item("garden_hose_high", "Hose (High Detail)", _GARDEN, ["GardenHose"], name="hose-old-high", spare=True,
+                  note="5,176 triangles (the normal one: 1,480)")
+
+
+def _play(key, label, obj, note):
+    """A piece of the modern playground (tools/props/build_playground_new.py)."""
+    return Item("new_" + key, label, _PG + "new.blend", [obj], mount=KEEP, name="playground-new-" + key, lods=True, note=note)
 
 
 def _pole(key, label, obj):
@@ -63,7 +84,14 @@ KINDS = [
                 Item("old_bin", "Bin", _PG + "bench_bin.blend", ["PlaygroundBin"], name="bin-old-playground"),
                 Item("old_sandbox", "Sandbox", _PG + "sandbox.blend", name="playground-old-sandbox",
                      note="2.4 m of sand edged with 20 cm logs")],     # tools/props/build_sandbox.py
-        "NEW": [],
+        "NEW": [_play("tower", "Play Tower", "PlayTowerNew", "5.7 x 3 m, 4 m high: spiral slide, double slide, climber, steps"),
+                _play("swing", "Swing Set", "SwingSetNew", "Two seats; each swings about its local X"),
+                _play("merry_go_round", "Merry-Go-Round", "MerryGoRoundNew", "Its rotor turns about Z"),
+                _play("spring_rider", "Spring Rider", "SpringRiderNew", "Facing -Y; the rider rocks about its spring's foot"),
+                _play("slide", "Slide", "SlideNew", "Down to -Y, its floor 1.45 m high"),
+                _play("seesaw", "Seesaw", "SeesawNew", "Along X; its beam tilts about local Y"),
+                _play("monkey_bars", "Monkey Bars", "MonkeyBarsNew", "3 m along X, bars 2.05 m high"),
+                _play("climbing_dome", "Climbing Dome", "ClimbingDomeNew", "3.25 m across, 1.6 m high")],
     }),
     ("POLES", "Electric Poles", "LIGHT", {
         "OLD": [_pole("pole_old_3arm", "3 Crossarms", "ElectricPoleOld3Arm"),
@@ -96,7 +124,7 @@ KINDS = [
                      note="Standing upright on its point, 1.1 m"),
                 Item("garden_fork", "Digging Fork", _GARDEN, ["GardenFork"], name="fork-old",
                      note="Standing upright on its tines, 1.1 m"),
-                Item("garden_hose", "Hose", _GARDEN, ["GardenHose"], name="hose-old"),
+                Item("garden_hose", "Hose", _HOSE_LIGHT, ["GardenHose"], name="hose-old"),
                 Item("wheelbarrow", "Wheelbarrow", _GARDEN, ["Wheelbarrow"], name="wheelbarrow-old",
                      note="Wheel to the front (-Y)"),
                 Item("watering_can", "Watering Can", _GARDEN, ["WateringCan"], name="watering-can-old",
@@ -104,7 +132,19 @@ KINDS = [
                 Item("wooden_crate", "Wooden Crate", _GARDEN, ["WoodenCrate"], name="crate-old"),
                 Item("concrete_block", "Concrete Block", _GARDEN, ["ConcreteBlock"], name="block-concrete")],
         "NEW": [Item("kids_house", "Kids House", _KIDS, ["KidsHouse"], mount=KEEP, name="kids-house-new", lods=True,
-                     note="2.2 x 2.35 m, porch to the front (-Y), both door leaves open about Z")],
+                     note="2.2 x 2.35 m, porch to the front (-Y), both door leaves open about Z"),
+                _HOSE_HIGH,
+                Item("dog_house", "Dog House", _DOG, ["DogHouse"], mount=KEEP, name="dog-house-new", lods=True,
+                     note="1.6 x 1.5 m stone base, 1.66 m high, arched door and porch to the front (-Y)"),
+                Item("rose_arch", "Flower Arch with Gate", _ARCHES, ["RoseArch"], mount=KEEP, name="arch-new-rose",
+                     note="1.6 m wide, 2.4 m high, passage along Y; its gate opens about Z"),
+                Item("wisteria_arbor", "Bougainvillea Arbor", _ARCHES, ["WisteriaArbor"], mount=KEEP, name="arbor-new-wisteria",
+                     note="2.9 x 1.9 m, 2.35 m high, room for a bench; open to the front (-Y)"),
+                Item("rose_trellis", "Flower Trellis", _ARCHES, ["RoseTrellis"], mount=KEEP, name="trellis-new-rose",
+                     note="1.5 m wide, 2 m high, front to -Y"),
+                Item("planting_bed", "Planting Bed / Gravel", None, name="flowers-bed", panel=_bed_panel,
+                     note="Built to size or inside a drawn curve: edging, soil with flowers, or gravel")],
+        "OLD": [_HOSE_HIGH],
     }),
     ("PLANTATION", "Plantation", "OUTLINER_OB_FORCE_FIELD", {     # props/plantation.py: built to size
         "ANY": [Item("greenhouse_gable", "Greenhouse", None, name="greenhouse-gable",
@@ -127,8 +167,10 @@ KINDS = [
                      name="clothesline-old"),
                 Item("laundry_basket", "Laundry Basket", _LAUNDRY, ["LaundryBasket"], name="basket-laundry-old"),
                 Item("wash_tub", "Wash Tub", _LAUNDRY, ["WashTub"], name="tub-wash-old"),   # build_clothesline.py
-                Item("woodshed_old", "Firewood Shed", _WOODSHED, ["WoodshedOld"], name="woodshed-old",
-                     note="3 x 1 m, open front to -Y, full of split logs")],
+                Item("woodshed_old", "Firewood Shed", _WOODSHED_LIGHT, ["WoodshedOld"], name="woodshed-old",
+                     note="3 x 1 m, open front to -Y, full of split logs"),
+                Item("woodshed_old_high", "Firewood Shed (High Detail)", _WOODSHED, ["WoodshedOld"],
+                     name="woodshed-old-high", spare=True, note="7,520 triangles (the normal one: 3,290)")],
         "NEW": [Item("bench_modern", "Garden Bench", _MODERN, ["BenchModern"], name="bench-new-garden",
                      note="1.8 m oak slats on black steel loop legs, seat 0.45 m"),
                 Item("sofa_modern_3", "Garden Sofa, 3 Seats", _MODERN, ["SofaModern3"], name="sofa-new-garden-3seat",
@@ -141,16 +183,22 @@ KINDS = [
                      note="Built to size: coffee 40 cm or dining 75 cm high"),     # props/table.py
                 Item("armchair_modern", "Armchair", _MODERN, ["ArmchairModern"], name="armchair-new-garden",
                      note="Matches the sofa (and the fire pit lounge's): slatted back in an oak border, front to -Y"),
-                Item("woodshed_new", "Firewood Shed", _WOODSHED, ["WoodshedNew"], name="woodshed-new",
+                Item("woodshed_new", "Firewood Shed", _WOODSHED_LIGHT, ["WoodshedNew"], name="woodshed-new",
                      note="3 x 1 m fresh pine, open front to -Y, full of split logs"),    # build_woodshed.py
                 Item("garden_light", "Garden Light", _LIGHT, ["GardenLight"], mount=KEEP, name="lamp-new-garden",
-                     lods=True, note="0.84 m bollard, its light to the front (-Y)")],
+                     lods=True, note="0.84 m bollard, its light to the front (-Y)"),
+                Item("woodshed_new_high", "Firewood Shed (High Detail)", _WOODSHED, ["WoodshedNew"],
+                     name="woodshed-new-high", spare=True, note="7,520 triangles (the normal one: 3,290)")],
     }),
     ("BINS", "Bins", "TRASH", {                                   # tools/props/build_wheelie_bin.py
-        "ANY": [Item("wheelie_bin_green", "Wheelie Bin, Green", _BIN, ["WheelieBinGreen"], mount=KEEP,
+        "ANY": [Item("wheelie_bin_green", "Wheelie Bin, Green", _BIN_LIGHT, ["WheelieBinGreen"], mount=KEEP,
                      name="bin-wheelie-green", note="240 L; the lid opens about its local X"),
-                Item("wheelie_bin_black", "Wheelie Bin, Black", _BIN, ["WheelieBinBlack"], mount=KEEP,
-                     name="bin-wheelie-black", note="240 L; the lid opens about its local X")],
+                Item("wheelie_bin_black", "Wheelie Bin, Black", _BIN_LIGHT, ["WheelieBinBlack"], mount=KEEP,
+                     name="bin-wheelie-black", note="240 L; the lid opens about its local X"),
+                Item("wheelie_bin_green_high", "Wheelie Bin, Green (High Detail)", _BIN, ["WheelieBinGreen"], mount=KEEP,
+                     name="bin-wheelie-green-high", spare=True, note="3,480 triangles (the normal one: 1,200)"),
+                Item("wheelie_bin_black_high", "Wheelie Bin, Black (High Detail)", _BIN, ["WheelieBinBlack"], mount=KEEP,
+                     name="bin-wheelie-black-high", spare=True, note="3,480 triangles (the normal one: 1,200)")],
     }),
     ("RUBBLE", "Gravel & Rubble", "OUTLINER_OB_POINTCLOUD", {      # tools/props/build_gravel_rubble.py
         "ANY": [Item("gravel_pile_large", "Gravel Pile, Large", _RUBBLE, ["GravelPileLarge"], mount=KEEP,

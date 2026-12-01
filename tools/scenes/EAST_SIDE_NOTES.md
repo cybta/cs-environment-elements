@@ -271,3 +271,63 @@ Fixes on the way:
 Game: EastSide treats "fence-*" as fences and "road-*" / "crosswalks" as always-drawn ground, "road-*" collides.
 Open: the terrain's levelling / road masks still follow the OLD street plan (valley_east_side_terrain.py), the road's
 west end is up to 0.3 m under the terrain by the river; the sidewalk cuts show the terrain beneath.
+
+## Villa 2 lot furnished (2026-11-30)
+
+User: "furnish the Lot of Villa Nbr. 2, follow the materials used on the Villa, flag if we are missing something".
+`east_villa2_lot.py` + `villa2_lot_kit.py` put the yard in Villas/villa-gable-2.blend, collection "villa-gable-2 Yard"
+(a zone per sub-collection, villa space), as the cottages' yards; backup East Side/backups/villa-gable-2_before_yard.blend.
+Every path is slabs, straight runs meeting square (user, same day: "always use the slab path for this project").
+169 meshes, 65k triangles without trees. No LODs on the yard props: the game draws every yard object it finds and
+hides them past PROP_END (50 m), so `export_house.py` now leaves out their LODs / far stand-ins, the path curves and
+tree- / bush- / rock- (stood in Godot). NOT exported to the game yet. A rerun replaces hand edits in the yard.
+Missing pieces found: parasol, outdoor dining chair, side table, pool ladder / shower / real pool basin, paving area
+(non-path), planting bed, modern swing / slide / sandbox, modern clothesline, modern garden tools / hose reel, compost
+bin, car, garden gate motor / AC / pool pump.
+Check: ground is 42.962 in terrain-preview (yard stands on it), the notes say 42.98-42.99 in the game; villa paths' tops
+are 42.982, so they may flicker or go under there.
+Light props (user, same day): hose, firewood sheds and wheelie bins are now light in the catalog (build_light_props.py),
+the originals are its "(High Detail)" pieces; the yard went from 81.5k to 65.3k.
+
+## Villa 2's garden after the user's picture (2026-12-01)
+
+User: design Villa 2's lot like Desktop/ref/villa2.jpeg (made from our own top render: its pool and house land on the real
+ones). `villa2_garden.py`, called by `east_villa2_lot.py`: 16 planting beds (mulch + stone edge, each bed's plants one
+mesh), rose arch with gate, wisteria arbor, trellises (props/build_garden_arches.py), back hedge and the curved one,
+gravel areas, orchard, boulders, more lights; dog house and spring rider. Beds away from the paths use the plants' lighter
+LOD1 shape. The winding path is SLABS on a gentle curve. Backup backups/villa-gable-2_before_garden_2026-12-01.blend.
+About 114k triangles without trees (65k before), 32k of it flowers. Trees and boulders are stood in Godot. NOT exported.
+
+## Flower LODs (2026-12-01)
+
+User: flowers LOD0 to 20 m, LOD1 to 30, LOD2 "at 35" (30-40), the poster from 40, hidden past 50. nature/flower_*.py have four
+shapes (3 = the poster); villa2_garden.planted() makes 31 chunks of up to 7 m (empties flowers-bed-<name>-<n> with _Near, _LOD1-3);
+export_house.py keeps the LODs of "flowers-*" only; the game's old_neighborhood.gd FLOWER_LODS switches them (no collision, no
+shadow from LOD2 on). All of Villa 2's flowers: 42,315 / 24,563 / 10,570 / 2,896 triangles. villa2_flower_lods.py upgrades the
+beds in a saved villa file and touches nothing else. Run on the real file later the same day.
+
+2026-12-01, later: the shrubs' sheet is made from the user's photographs (tools/sources/flowers/new; 2048 px, the same cells, so
+placed meshes follow): the rose is now their pink hibiscus, the wisteria their bougainvillea. Kinds keep their keys (ROSE,
+WISTERIA, CLIMBING_ROSE) for saved files; only labels changed. New: geranium, marigold, Planting Bed / Gravel (nature/flower_bed.py,
+shared with villa2_garden.py) and Hedge Along Curve.
+
+## Yard LODs (2026-12-01)
+
+User: the rest of the yard gets LODs like the flowers (20 / 30 / 40 / 50 m). Step 1: export_house.py yard_lods() builds LOD1-3 at
+export, in memory, for every yard prop with lod_from / lod_to parts (90 in Villa 2: 40,303 / 29,279 / 8,926 / 7,192); levels that
+save under a tenth are left out. The game: old_neighborhood.gd YARD_LODS, _has_lods, _lodded(yard). This also holds for the west
+side's cottage yards at their next export. Step 2, not done: 67 props without far versions, 38,358 triangles. Far planters lose
+their pink flowers and far raised beds turn into green slabs (the generators' own stand-ins). Step 2 (same day): yard_auto_lods.py makes LODs at export for
+41 of the other 67 (hidden faces off, decimated; simple props under 320 triangles only lose hidden faces; climbers, ferns and the
+woodshed have their own rules). Villa 2 EXPORTED 2026-12-01 14:52 (30 new textures, none overwritten); the game's previous files are in
+East Side/backups/game_villa-gable-2_before_2026-12-01. Not yet seen in the running game.
+
+## Slit under the gable (2026-12-01)
+
+User's screenshots: modern houses had an open slit all round the top of their walls, under the gable. Cause: <root>_TopCeiling (the
+20 cm ceiling slab, z 5.8-6.0) is also the strip of wall between the top floor's walls and the gable; the exporter filed it with the
+interior parts, which the game hides unless you stand at the front door. export_house.py now splits its four edge faces into
+<root>_CeilingEdge (an exterior part, merged into _Exterior); top and underside stay inside. Affects east-house-1..17, villa-modern-1/2
+(the gable and Mediterranean villas, shops and cottages have no such slab). Re-exported all 19 on 2026-12-01 ~15:00 (textures
+unchanged, node lists unchanged); old files in East Side/backups/game_east_houses_before_ceiling_edge_2026-12-01. Done while the
+user's Godot editor was open (started 14:54): it has to reimport them. Not seen in the running game yet.

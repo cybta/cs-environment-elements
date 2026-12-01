@@ -206,7 +206,7 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
       grain; stones: lumps + fracture ridges + pits; strength from the map (`slope_scale`: steepest tenth
       ~54 deg gravel, ~45 deg stones; stone Normal Map 0.6 -> 1.0). Normal maps, not Bump nodes, so glTF
       carries them. Blender's Solid view never shows normal maps: judge in Material Preview / Rendered
-- [ ] New-style playground
+- [x] New-style playground (2026-12-01; its sand area still to come)
 - [ ] Street lamps, benches, bins, bus stop
   - [x] **Street lamps (2026-11-29):** the modern bridge's lamp as props (Props > Street Lamps > New: single arm, double
         arm). One geometry for both: `buildings/bridge_modern.street_lamp`; `tools/props/build_street_lamps.py` ->

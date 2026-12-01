@@ -38,7 +38,7 @@ class Catalog:
         return styles.get("ANY", []) + styles.get(style, [])
 
     def every(self, style):
-        return [it for k in self.kinds for it in self.items(k[0], style) if it.file]     # not generators
+        return [it for k in self.kinds for it in self.items(k[0], style) if it.file and not it.spare]     # not generators
 
     def find(self, kind_key, style, piece):
         return next((it for it in self.items(kind_key, style) if it.key == piece), None)

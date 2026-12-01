@@ -5,21 +5,26 @@ turns it into bark tubes and instanced foliage cards at one of three game
 LODs, keeping LOD 0 inside a triangle budget. Export writes LOD 0-2 as FBX, plus a
 LOD 3 impostor (two crossed planes with a texture rendered from the tree).
 The Rock Generator panel makes boulders, jagged shards and layered slabs with LOD 0-2.
-The Bushes panel: Hedge (hedge.py: built to size, with LODs); Grass, a 10-triangle tuft that sways in the wind (shape keys + a looping action).
+The Bushes panel: Flowers (flowers.py: tulips, hibiscus, petunias, with LODs); Hedge
+(hedge.py: built to size, with LODs); Grass, a 10-triangle tuft that sways in the wind (shape keys + a looping action).
 """
 
-from . import bushes_ui, hedge, rock_ui, ui
+from . import bushes_ui, flower_bed, flowers, hedge, rock_ui, ui
 
 
 def register():
     ui.register()
     rock_ui.register()
     hedge.register()
+    flowers.register()
+    flower_bed.register()
     bushes_ui.register()
 
 
 def unregister():
     bushes_ui.unregister()
+    flower_bed.unregister()
+    flowers.unregister()
     hedge.unregister()
     rock_ui.unregister()
     ui.unregister()

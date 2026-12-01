@@ -6,6 +6,7 @@ type's settings:
   Flowering Bush  the Tree Generator's bush (species BUSH: leaf and flower cards, its LODs and export there too);
                   with one selected, its settings here change it at once, as in the Tree Generator
   Grass Cards     the cheapest grass: 1-4 crossed cards a clump, one clump or a patch of them (nature/grass_cards.py)
+  Flowers         tulips, hibiscus, petunias: one plant or a bed, with LODs (nature/flowers.py)
 
 Grass, fern, grass cards: Generate = a new one at the 3D cursor (grass-<n>, fern-<n>, grass-cards-<n>); Rebuild
 Selected = the selected one again with the panel's settings, where it stands; Load Settings = its settings back into
@@ -33,7 +34,8 @@ class BUSHES_Settings(PropertyGroup):
         ("FERN", "Fern", "A clump of fern fronds fanning out and arching over, swaying in the wind"),
         ("FLOWERING", "Flowering Bush", "Leaves close together at the ground opening up at the top, with flowers"),
         ("CARDS", "Grass Cards", "The cheapest grass: crossed cards with a picture of a clump, 2 triangles a card"),
-        ("HEDGE", "Hedge", "A clipped hedge built to size: a leafy box with sprigs sticking out")])
+        ("HEDGE", "Hedge", "A clipped hedge built to size: a leafy box with sprigs sticking out"),
+        ("FLOWERS", "Flowers", "Tulips, hibiscus and petunias: one plant or a bed, with LODs")])
     seed: IntProperty(name="Seed", default=1, min=1, description="Which way each blade or frond points")
     # grass
     height: FloatProperty(name="Height (m)", default=0.34, min=0.08, max=0.9, step=2, precision=2,
@@ -233,6 +235,10 @@ class BUSHES_PT_panel(Panel):
         if g.kind == "HEDGE":                # its own settings, buttons and LODs
             from . import hedge
             hedge.draw(layout, context)
+            return
+        if g.kind == "FLOWERS":
+            from . import flowers
+            flowers.draw(layout, context)
             return
         sel = context.active_object
         sel_kind = kind_of(sel)

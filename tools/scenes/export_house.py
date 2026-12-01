@@ -6,8 +6,8 @@ The building is at the origin in its file; the game places it (placements.json f
 whole-quarter exports did per building, here for one: the walls' inside lining split off (<walls>_Inside), every
 LOD0 part merged into <root>_Exterior / _Inside / _Glass with the front door kept apart (the game's door rule),
 cottages' veranda decks set back from the posts, LOD2 / LOD3 baked to one material each (lod_bake), Bump nodes
-skipped (glTF has none), the cottages' paint in the active colour layer. The yard props in the file (a cottage's
-"<name> Yard") go along as their own top nodes. Written as glTF SEPARATE: <out>.gltf + .bin, the pictures in the
+skipped (glTF has none), the cottages' paint in the active colour layer. The yard props in the file (the collection
+"<name> Yard") go along as their own top nodes, with the LODs of those that have any, without path curves, trees, bushes and rocks. Written as glTF SEPARATE: <out>.gltf + .bin, the pictures in the
 shared <texture dir> (relative to the .gltf), so every house uses the same texture files (one copy in graphics
 memory). Nothing is saved back into the .blend.
 """
@@ -22,7 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 import cs_environment_elements as pkg     # noqa: E402
 pkg.register()
-from cs_environment_elements.buildings import lod_bake   # noqa: E402
+from cs_environment_elements.buildings import lod, lod_bake   # noqa: E402
+
+sys.path.insert(0, HERE)
+import yard_auto_lods   # noqa: E402
 
 OUT, TEX, BAKE_DIR = sys.argv[sys.argv.index("--") + 1:][:3]
 t0 = time.time()
@@ -30,7 +33,49 @@ scene = bpy.context.scene
 # the building's root is named after its file (houses 12-17 were split from copies of 1-6: their scenes kept the old
 # names), else after the scene
 root = bpy.data.objects.get(os.path.splitext(os.path.basename(bpy.data.filepath))[0]) or bpy.data.objects[scene.name]
-props = [o for o in scene.objects if o.parent is None and o is not root]
+LEAVE_OUT = ("tree-", "bush-", "rock-")     # the user stands these in Godot (as export_env.py)
+props = [o for o in scene.objects if o.parent is None and o is not root and o.type != "CURVE"
+         and not o.name.startswith(LEAVE_OUT)]
+# Yard props (user, 2026-12-01): those with far versions of their own (lod_from stand-ins: hedges, lamps, planters, paths,
+# the fire pit...) get their LOD1-3 built here, in memory, and the game's YARD_LODS / FLOWER_LODS switch them. The stand-ins
+# themselves (lod -1) stay out. A level that saves less than a tenth on the one before is left out again.
+
+
+def yard_lods():
+    built, before, after = 0, 0, 0
+    for p in props:
+        stand_ins = [c for c in p.children_recursive if c.type == "MESH" and (c.get("lod_from") or "lod_to" in c)]
+        if not stand_ins or p.name.startswith("flowers-bed-") and any(c.name.endswith("_LOD1") for c in p.children):
+            continue
+        for o in [p] + list(p.children_recursive):     # a hidden object's matrix isn't worked out
+            o.hide_viewport = False
+            try:
+                o.hide_set(False)
+            except RuntimeError:
+                scene.collection.objects.link(o)
+                o.hide_set(False)
+        bpy.context.view_layer.update()
+        lod.build(p)
+        last = p["lod0_tris"]
+        for lv in (1, 2, 3):
+            ob = bpy.data.objects.get("%s_LOD%d" % (p.name, lv))
+            n = lod.tris(ob.data)
+            if n > .9 * last or not n:
+                bpy.data.objects.remove(ob, do_unlink=True)
+            else:
+                last = n
+        built, before, after = built + 1, before + p["lod0_tris"], after + last
+    print("YARD LODS %d props: %d -> %d triangles at their last level" % (built, before, after))
+
+
+yard_lods()
+for o in props + [c for p in props for c in p.children_recursive]:
+    if o.get("lod", 0) >= 0:
+        o.hide_viewport = False
+print("YARD AUTO LODS %d props: %d -> %d triangles at their last level" % yard_auto_lods.build(
+    [p for p in props if not p.name.startswith("flowers-bed-")]))
+props = [o for o in scene.objects if o.parent is None and o is not root and o.type != "CURVE" and not o.name.startswith(LEAVE_OUT)]
+no_lods = {c for p in props for c in p.children_recursive if c.get("lod", 0) < 0}
 COTTAGE = root.name.startswith("cottage-")
 FRONT_DOOR = ("_GF_Doors", "_GF_FrontDoor", "_EntranceDoor")
 INTERIOR = ("_Inside", "Stair", "_Floor", "InnerDoors", "CasingsInside", "TopCeiling")
@@ -48,8 +93,9 @@ def show(o):
         o.hide_set(False)
 
 
-for o in [root] + list(root.children_recursive) + props:
-    show(o)
+for o in [root] + list(root.children_recursive) + props + [c for p in props for c in p.children_recursive]:
+    if o not in no_lods:
+        show(o)
 
 if COTTAGE:   # built before cottage.JOIST_SET_BACK: deck edge + rim joists flush with the porch posts (flicker)
     from cs_environment_elements.buildings.cottage_fix import set_back_veranda   # noqa: E402
@@ -74,6 +120,27 @@ for o in list(root.children):
         bm.to_mesh(ob.data)
         bm.free()
 
+
+# ---------------------------------------------------------------- the top ceiling's edge stays outside
+# The ceiling slab (<root>_TopCeiling, 20 cm) is also the strip of wall between the top floor's walls and the gable / roof. It is
+# an interior part, so the game hid it with the rest of the inside and the walls had a slit all round their top, open to the sky
+# and to the inside (user, 2026-12-01, east-house-8). Its four edge faces go to their own part, which is an exterior one.
+for o in list(root.children):
+    if o.type != "MESH" or o.get("lod", 0) or not o.name.endswith("_TopCeiling"):
+        continue
+    cp = o.copy()
+    cp.data = o.data.copy()
+    cp.name = cp.data.name = o.name[:-len("TopCeiling")] + "CeilingEdge"
+    for c in o.users_collection:
+        c.objects.link(cp)
+    for ob, edges in ((o, False), (cp, True)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        for f in bm.faces:
+            f.normal_update()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (abs(f.normal.z) < 0.7) != edges], context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
 
 # ---------------------------------------------------------------- LOD0 merged
 def group_of(sfx):
@@ -131,6 +198,7 @@ for mat in bpy.data.materials:
 # ---------------------------------------------------------------- export
 bpy.ops.object.select_all(action="DESELECT")
 objs = [root] + list(root.children_recursive) + props
+objs += [c for p in props for c in p.children_recursive if c not in no_lods]
 for o in objs:
     show(o)
     o.select_set(True)

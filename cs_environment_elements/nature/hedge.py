@@ -409,6 +409,41 @@ class HEDGE_OT_load(Operator):
         return {"FINISHED"}
 
 
+class HEDGE_OT_curve(Operator):
+    bl_idname = "hedge_gen.curve"
+    bl_label = "Hedge Along Curve"
+    bl_description = "Build the hedge along the selected curve, in straight pieces (Piece) that run into each other"
+    bl_options = {"REGISTER", "UNDO"}
+
+    piece: FloatProperty(name="Piece (m)", default=1.4, min=0.5, max=10.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "CURVE" and context.mode == "OBJECT"
+
+    def execute(self, context):
+        from ..buildings import lod_ui
+        from ..core import naming
+        from . import flower_bed
+        g, pts = _settings(context), None
+        pts, closed = flower_bed.curve_points(context, context.active_object, self.piece)
+        pts = pts + pts[:1] if closed else pts
+        keep = g.length, g.ends, g.seed
+        n = 0
+        for a, b in zip(pts, pts[1:]):
+            d = Vector((b.x - a.x, b.y - a.y, 0.0))
+            if d.length < 0.2:
+                continue
+            g.length, g.ends, g.seed = d.length + 0.12, False, keep[2] + n
+            root, _info = build(context, g, name=naming.next_name("hedge"))
+            root.location, root.rotation_euler.z = (a + b) / 2, math.atan2(d.y, d.x)
+            lod_ui.after_build(context, root)
+            n += 1
+        g.length, g.ends, g.seed = keep
+        self.report({"INFO"}, f"{n} hedge pieces")
+        return {"FINISHED"}
+
+
 class HEDGE_OT_size(Operator):
     bl_idname = "hedge_gen.size"
     bl_label = "Size"
@@ -444,6 +479,7 @@ def draw(layout, context):
     big = layout.row()
     big.scale_y = 1.5
     big.operator("hedge_gen.generate", icon="ADD")
+    layout.operator("hedge_gen.curve", icon="CURVE_DATA")
     root = selected_hedge(context)
     if root is not None:
         row = layout.row(align=True)
@@ -452,7 +488,7 @@ def draw(layout, context):
     gen.draw_lods(layout, context, root)
 
 
-classes = (HEDGE_Settings, HEDGE_OT_generate, HEDGE_OT_rebuild, HEDGE_OT_load, HEDGE_OT_size)
+classes = (HEDGE_Settings, HEDGE_OT_generate, HEDGE_OT_rebuild, HEDGE_OT_load, HEDGE_OT_curve, HEDGE_OT_size)
 
 
 def register():

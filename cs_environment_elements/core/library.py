@@ -38,16 +38,18 @@ class Item:
     `panel`: draw(layout, context) of a generator shown as this piece (file None): the panel draws it instead of the
     Add button, and Add All leaves it out (props: the garden table, built to size).
     `lods`: the piece gets LOD1-3 like a generated thing: its top object in the file is an empty, its parts carry
-    buildings/lod.py's properties (lod_from stand-ins, lod_keep...), and each copy stands in its own collection."""
+    buildings/lod.py's properties (lod_from stand-ins, lod_keep...), and each copy stands in its own collection.
+    `spare`: a heavier version kept for when it's needed (a light one is the default): picked by hand only, Add All
+    leaves it out."""
 
     def __init__(self, key, label, file, objects=None, mount=FLOOR, note="", name=None, extra=None,
-                 variants=None, variant_label="Variant", panel=None, lods=False):
+                 variants=None, variant_label="Variant", panel=None, lods=False, spare=False):
         self.key, self.label, self.file = key, label, file
         self.objects, self.mount, self.note = objects, mount, note
         self.name = naming.slug(name or key)
         self.extra = extra
         self.variants, self.variant_label = variants or [], variant_label
-        self.panel, self.lods = panel, lods
+        self.panel, self.lods, self.spare = panel, lods, spare
 
     def pick(self, variant):
         if not self.variants:
@@ -142,7 +144,7 @@ def _share_scene_materials(new):
     already has e.g. C_villa_trim uses that one, not its own C_villa_trim.001 (one material in the game export)."""
     for m in new:
         base, dot, num = m.name.rpartition(".")
-        if not (dot and num.isdigit() and base.startswith("C_")):
+        if not (dot and num.isdigit() and base.startswith(("C_", "Nature_"))):
             continue
         keep = bpy.data.materials.get(base)
         if keep is not None and keep not in new:
