@@ -79,7 +79,7 @@ def plank(lo, hi, grain=0, bevel=0.0):
 
 
 def log(cx, cz, y0, y1, R, kind, spin):
-    """build_woodshed.log() with fewer sides (drop_unseen takes the ends inside the filler block)."""
+    """build_woodshed.log() with fewer sides (drop_unseen takes the faces hidden between the logs)."""
     a0, a1 = SECTIONS[kind]
     n = SEGS[kind]
     pts = [(math.cos(a0 + (a1 - a0) * i / n) * R, math.sin(a0 + (a1 - a0) * i / n) * R, True)

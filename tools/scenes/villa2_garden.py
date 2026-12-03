@@ -48,6 +48,8 @@ def chunks(plants):
 def planted(z, name, plants, base, matrix=None):
     """[(kind, x, y, turn, scale, seed)] standing `base` over the ground: per chunk an empty <name>-<n> (in its middle)
     with <name>-<n>_Near and _LOD1.._LOD3 (the poster). matrix: where a hand-moved bed stands."""
+    if not plants:                                       # a bed the trees / rocks left no room in
+        return
     from cs_environment_elements.buildings import lod
     from cs_environment_elements.nature import flower_plants as fp, flowers
     M = matrix or Matrix()
@@ -83,7 +85,42 @@ def planted(z, name, plants, base, matrix=None):
     counts["tris"] = counts["lod0"]
 
 
+ONLY = None                   # a set of bed names: bed() makes only those (villa_touchups_b rebuilds the long ones)
+
+
+def elongation(P):
+    """Long side over short side of a polygon (its principal axes)."""
+    c = sum(P, Vector((0, 0))) / len(P)
+    sxx = sum((p.x - c.x) ** 2 for p in P)
+    syy = sum((p.y - c.y) ** 2 for p in P)
+    sxy = sum((p.x - c.x) * (p.y - c.y) for p in P)
+    m, d = (sxx + syy) / 2, math.hypot((sxx - syy) / 2, sxy)
+    return math.sqrt((m + d) / max(m - d, 1e-6))
+
+
+def cap_ends(pts):
+    """A long bed's short end edges (shorter than 0.77 x both neighbours) get an extra vertex pushed out a little, so the
+    smoothing makes a blunt end as wide as the bed instead of a point (user, 2026-12-02: equal edges on all ends)."""
+    P = [Vector(p) for p in pts]
+    k = len(P)
+    if k < 6 or elongation(P) < 2.2:
+        return pts
+    c = sum(P, Vector((0, 0))) / k
+    L = [(P[(i + 1) % k] - P[i]).length for i in range(k)]
+    out = []
+    for i in range(k):
+        out.append(P[i])
+        if L[i] < 0.77 * min(L[i - 1], L[(i + 1) % k]):
+            m = (P[i] + P[(i + 1) % k]) / 2
+            out.append(m + (m - c).normalized() * 0.3 * L[i])
+    return out
+
+
 def bed(name, pts, mix, seed, avoid=(), n=5, z="Beds", **kw):
+    if ONLY is not None and name not in ONLY:
+        return
+    if n > 1:
+        pts = cap_ends(pts)
     ring = smooth(pts, n) if n > 1 else [Vector(p) for p in pts]
     counts["beds"] += 1
     ground_patch(z, "bed-" + name, ring, "C_bed_soil", MULCH)
@@ -133,14 +170,15 @@ def beds():
     # by the house: petunias and hibiscus beside the patio's path and the side door
     bed("terrace", [(3.4, 9.3), (4.9, 9.3), (4.9, 10.3), (3.4, 10.3)], [HIB, PET, PET], 25, (), n=1)
     bed("terrace-left", [(.6, 9.3), (1.85, 9.3), (1.85, 10.3), (.6, 10.3)], [HIB, PET, PET], 26, (), n=1)
-    front_beds()
+    if ONLY is None:
+        front_beds()
 
 
 def front_beds():
     """Blue hydrangeas and petunias between the shrubs of the villa's own beds."""
     shrubs = []
     for o in bpy.data.objects:
-        if o.name in (kit.VILLA + "_Shrubs", kit.VILLA + "_ShrubsLight", kit.VILLA + "_Bollards"):
+        if o.name in (kit.VILLA + "_Shrubs", kit.VILLA + "_ShrubsLight", kit.VILLA + "_Bollards", kit.VILLA + "_ShrubPots"):
             shrubs += [(v.co.x, v.co.y, .06) for v in o.data.vertices]
     for k, (a, b) in enumerate(((-4.6, -1.05), (1.4, 4.9))):
         ring = [Vector(p) for p in ((a, -8.22), (b, -8.22), (b, -6.48), (a, -6.48))]
@@ -207,7 +245,7 @@ def lights():
 
 def extras():
     """New props of these days: the dog house on the right lawn, the spring rider by the sandbox."""
-    place("Kids", "GARDEN", "dog_house", 9.0, 7.6, -90)
+    place("Kids", "GARDEN", "dog_house", -15.8, -6.4, 90)          # under the maple, bottom left
     place("Kids", "PLAYGROUND", "new_spring_rider", 8.5, -0.5, 0)
 
 

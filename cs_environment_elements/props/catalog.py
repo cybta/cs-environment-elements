@@ -91,7 +91,8 @@ KINDS = [
                 _play("slide", "Slide", "SlideNew", "Down to -Y, its floor 1.45 m high"),
                 _play("seesaw", "Seesaw", "SeesawNew", "Along X; its beam tilts about local Y"),
                 _play("monkey_bars", "Monkey Bars", "MonkeyBarsNew", "3 m along X, bars 2.05 m high"),
-                _play("climbing_dome", "Climbing Dome", "ClimbingDomeNew", "3.25 m across, 1.6 m high")],
+                _play("climbing_dome", "Climbing Dome", "ClimbingDomeNew", "3.25 m across, 1.6 m high"),
+                _play("sandbox", "Sandbox", "SandboxNew", "2.7 m square, 2.4 m of sand in a rounded blue curb, no logs; origin at the middle")],
     }),
     ("POLES", "Electric Poles", "LIGHT", {
         "OLD": [_pole("pole_old_3arm", "3 Crossarms", "ElectricPoleOld3Arm"),
@@ -170,7 +171,7 @@ KINDS = [
                 Item("woodshed_old", "Firewood Shed", _WOODSHED_LIGHT, ["WoodshedOld"], name="woodshed-old",
                      note="3 x 1 m, open front to -Y, full of split logs"),
                 Item("woodshed_old_high", "Firewood Shed (High Detail)", _WOODSHED, ["WoodshedOld"],
-                     name="woodshed-old-high", spare=True, note="7,520 triangles (the normal one: 3,290)")],
+                     name="woodshed-old-high", spare=True, note="7,496 triangles (the normal one: 3,738)")],
         "NEW": [Item("bench_modern", "Garden Bench", _MODERN, ["BenchModern"], name="bench-new-garden",
                      note="1.8 m oak slats on black steel loop legs, seat 0.45 m"),
                 Item("sofa_modern_3", "Garden Sofa, 3 Seats", _MODERN, ["SofaModern3"], name="sofa-new-garden-3seat",
@@ -188,7 +189,7 @@ KINDS = [
                 Item("garden_light", "Garden Light", _LIGHT, ["GardenLight"], mount=KEEP, name="lamp-new-garden",
                      lods=True, note="0.84 m bollard, its light to the front (-Y)"),
                 Item("woodshed_new_high", "Firewood Shed (High Detail)", _WOODSHED, ["WoodshedNew"],
-                     name="woodshed-new-high", spare=True, note="7,520 triangles (the normal one: 3,290)")],
+                     name="woodshed-new-high", spare=True, note="7,496 triangles (the normal one: 3,738)")],
     }),
     ("BINS", "Bins", "TRASH", {                                   # tools/props/build_wheelie_bin.py
         "ANY": [Item("wheelie_bin_green", "Wheelie Bin, Green", _BIN_LIGHT, ["WheelieBinGreen"], mount=KEEP,

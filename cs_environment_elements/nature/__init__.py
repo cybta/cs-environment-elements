@@ -9,13 +9,14 @@ The Bushes panel: Flowers (flowers.py: tulips, hibiscus, petunias, with LODs); H
 (hedge.py: built to size, with LODs); Grass, a 10-triangle tuft that sways in the wind (shape keys + a looping action).
 """
 
-from . import bushes_ui, flower_bed, flowers, hedge, rock_ui, ui
+from . import bushes_ui, flower_bed, flowers, hedge, rock_ui, shrubs, ui
 
 
 def register():
     ui.register()
     rock_ui.register()
     hedge.register()
+    shrubs.register()
     flowers.register()
     flower_bed.register()
     bushes_ui.register()
@@ -25,6 +26,7 @@ def unregister():
     bushes_ui.unregister()
     flower_bed.unregister()
     flowers.unregister()
+    shrubs.unregister()
     hedge.unregister()
     rock_ui.unregister()
     ui.unregister()

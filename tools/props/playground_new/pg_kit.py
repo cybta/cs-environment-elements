@@ -8,8 +8,8 @@ from mathutils import Vector
 
 COLORS = ["red", "blue", "yellow", "navy", "black", "darkred", "white", "green"]      # the palette's cells, left to right
 SRGB = [(214, 24, 32), (38, 52, 158), (245, 206, 38), (30, 38, 92), (38, 38, 40), (166, 16, 24), (232, 232, 228), (54, 150, 70)]
-STEEL, CHAIN = "steel", "chain"
-MATS = ("C_playground_new", "C_playground_steel", "C_playground_chain")
+STEEL, CHAIN, SAND = "steel", "chain", "sand"
+MATS = ("C_playground_new", "C_playground_steel", "C_playground_chain", "C_playground_sand")
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 V = lambda *a: Vector(a)
 
@@ -44,8 +44,8 @@ class Mesh:
         self.v += [Vector(p) for p in verts]
         for k, f in enumerate(faces):
             self.f.append([b + i for i in f])
-            self.m.append(1 if col == STEEL else 2 if col == CHAIN else 0)
-            c = (0.5, 0.5) if col in (STEEL, CHAIN) else ((COLORS.index(col) + .5) / len(COLORS), .5)
+            self.m.append(1 if col == STEEL else 2 if col == CHAIN else 3 if col == SAND else 0)
+            c = (0.5, 0.5) if col in (STEEL, CHAIN, SAND) else ((COLORS.index(col) + .5) / len(COLORS), .5)
             self.uv.append(uvs[k] if uvs else [c] * len(f))
 
     def grid(self, rings, col, closed=True, caps=True, loop=False):
@@ -258,6 +258,21 @@ def materials(folder):
         nt = mat.node_tree
         b = nt.nodes["Principled BSDF"]
         mat.use_backface_culling = k != 2
+        if k == 3:                                                    # the sandbox's sand (tools/props/build_sandbox.py's maps)
+            for slot, fn in (("Base Color", "diff"), ("Roughness", "rough"), ("Normal", "nor_gl")):
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = bpy.data.images.load(os.path.join(folder, "playground_sand_%s_1k.png" % fn))
+                if slot != "Base Color":
+                    t.image.colorspace_settings.name = "Non-Color"
+                if slot == "Normal":
+                    nm = nt.nodes.new("ShaderNodeNormalMap")
+                    nt.links.new(t.outputs["Color"], nm.inputs["Color"])
+                    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+                else:
+                    nt.links.new(t.outputs["Color"], b.inputs[slot])
+            mat.diffuse_color = (.7, .61, .45, 1)
+            out.append(mat)
+            continue
         if k == 1:
             b.inputs["Base Color"].default_value = (.55, .56, .58, 1)
             b.inputs["Metallic"].default_value, b.inputs["Roughness"].default_value = 1.0, .32

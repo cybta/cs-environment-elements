@@ -41,7 +41,10 @@ class Kit:
         if self.panels.faces:
             out.append(("Panels", self.panels, {"lod_keep": True, "lod_mat": self.panel_lod}))
         if self.plants.faces:
-            out.append(("Plants", self.plants, {"lod_to": 1}))
+            props = {"lod_to": 1}
+            if {pm.GRASS, pm.LETTUCE, pm.PIC, pm.PIC_DARK, pm.MARIGOLD} & set(self.plants.mats):     # leaf pictures with holes
+                props["lod_cutout"] = True
+            out.append(("Plants", self.plants, props))
         if self.far.faces:
             out.append(("PlantsFar", self.far, {"lod_from": 2, "lod_keep": True}))
         return out

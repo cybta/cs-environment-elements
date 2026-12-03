@@ -1,10 +1,11 @@
 """Low-poly vegetables and seedlings for the plantation props (props/plantation.py): every plant is a few folded
-leaves meeting at one point (so buildings/lod.py sees one part per plant), in plain leaf colours.
+leaves meeting at one point (so buildings/lod.py sees one part per plant), textured with the user's leaf pictures
+(2026-12-03: lettuce leaves everywhere, tinted darker for greens and flower foliage; onions: grass blades).
 
-  lettuce    a wide rosette, light green, two rings of leaves                 ~32 tris
+  lettuce    a rosette of curled leaves in the user's leaf pictures           ~100 tris
   greens     chard / kale: upright dark leaves that droop at the tips         ~24 tris
-  marigold   a dark green bush with yellow or orange pompom flowers           ~60 tris
-  onions     a tuft of upright blades                                          ~10 tris
+  marigold   pinnate leaves round yellow or orange heads on stalks (the user's picture)  ~120 tris
+  onions     a tuft of upright blades, textured like the grass tuft (nature/grass.py)   ~10 tris
   seedling   a stalk and three small leaves (seed trays, pots)                ~8 tris
 
 Plus seed trays, terracotta pots and the far stand-in of a planted bed (canopy: a lumpy green mound).
@@ -19,98 +20,153 @@ from . import plantation_mats as pm
 
 UP = Vector((0, 0, 1))
 CROPS = ("LETTUCE", "GREENS", "FLOWERS", "ONIONS")
+STALK_UV = [(0.3, 0.24), (0.3, 0.26), (0.7, 0.26), (0.7, 0.24)]     # a strip along a leaf picture's midrib
 
 
-def _tri(P, a, b, c, mat):
-    """A triangle facing up (two-sided anyway; this keeps the normals of a leaf the same way round)."""
-    if (b - a).cross(c - a).z < 0:
-        b, c = c, b
-    P.poly([a, b, c], mat)
-
-
-def leaf(P, base, ang, L, w, elev, droop, mat, cup=0.18, segs=2):
-    """A leaf from `base`, pointing at angle `ang` round Z: rising at `elev` (radians above level), its outer half
-    bent down by `droop`, folded along the midrib (the edges lifted by `cup` x its width). segs=1: one kite."""
+def picture_leaf(P, base, ang, L, w, elev, curl, cup, which, segs, mat=pm.LETTUCE, rect=None, narrow=0.25):
+    """A broad leaf cut out of the lettuce sheet (which: 0 top leaf, 1 bottom): `segs` lengths of two quads' worth
+    (midrib and edges), rising at `elev` and turning up by `curl` toward its tip, the edges lifted by `cup` x
+    the width. rect: the picture's (u0, u1, v0, v1) in another sheet (stalk at u0); narrow: the width at the
+    stalk, as a share of the full width."""
     d = Vector((math.cos(ang), math.sin(ang), 0.0))
-    s = Vector((-math.sin(ang), math.cos(ang), 0.0))
-    if segs == 1:
-        tip = base + (d * math.cos(elev) + UP * math.sin(elev)) * L
-        mid = base.lerp(tip, 0.45)
-        left, right = mid + s * w / 2 + UP * w * cup, mid - s * w / 2 + UP * w * cup
-        _tri(P, base, left, tip, mat)
-        _tri(P, base, tip, right, mat)
-        return
-    mid = base + (d * math.cos(elev) + UP * math.sin(elev)) * (L * 0.5)
-    e2 = elev - droop
-    tip = mid + (d * math.cos(e2) + UP * math.sin(e2)) * (L * 0.5)
+    s = Vector((-d.y, d.x, 0.0))
+    u0, u1, v0, v1 = rect or (0.0, 1.0, 0.5 - 0.5 * which, 1.0 - 0.5 * which)
+    v_mid, v_half = (v0 + v1) / 2, (v1 - v0) / 2
+    rows, p = [], base.copy()
+    for k in range(segs + 1):
+        t = k / segs
+        if k:
+            e = elev + curl * (k - 0.5) / segs
+            p = p + (d * math.cos(e) + UP * math.sin(e)) * (L / segs)
+        half = w / 2 * min(1.0, narrow + 2.0 * t)                  # narrow at the stalk
+        lift = UP * (half * 2 * cup)
+        u = u0 + (u1 - u0) * t
+        rows.append([(p + s * half + lift, (u, v_mid + v_half)), (p.copy(), (u, v_mid)),
+                     (p - s * half + lift, (u, v_mid - v_half))])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(2):
+            q = (a[i], a[i + 1], b[i + 1], b[i])
+            for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                P._quad([c for c, _u in tri], [u for _c, u in tri], mat)
+
+
+def drooping_leaf(P, rng, base, ang, L, w, elev, droop, mat, segs=2):
+    """A picture leaf rising at `elev`, its outer half bent down by `droop` (segs=1: halfway between)."""
+    picture_leaf(P, base, ang, L, w, elev + droop * 0.5, -2.0 * droop, 0.2, rng.randrange(2), segs, mat)
+
+
+def textured_kite(P, rng, base, ang, L, w, elev, mat, cup=0.25):
+    """A small leaf of two triangles, its diamond taken from inside a leaf picture (no see-through needed)."""
+    d = Vector((math.cos(ang), math.sin(ang), 0.0))
+    s = Vector((-d.y, d.x, 0.0))
+    tip = base + (d * math.cos(elev) + UP * math.sin(elev)) * L
+    mid = base.lerp(tip, 0.5)
     left, right = mid + s * w / 2 + UP * w * cup, mid - s * w / 2 + UP * w * cup
-    _tri(P, base, left, mid, mat)
-    _tri(P, base, mid, right, mat)
-    _tri(P, mid, left, tip, mat)
-    _tri(P, mid, tip, right, mat)
+    v = 0.75 - 0.5 * rng.randrange(2)
+    kite_faces(P, (base, left, tip, right), ((0.2, v), (0.6, v + 0.17), (0.96, v), (0.6, v - 0.17)), mat)
+
+
+def kite_faces(P, pts, uvs, mat):
+    for tri in ((0, 1, 2), (0, 2, 3)):
+        a, b, c = (pts[i] for i in tri)
+        if (b - a).cross(c - a).z < 0:
+            tri = (tri[0], tri[2], tri[1])
+        P._quad([pts[i] for i in tri], [uvs[i] for i in tri], mat)
 
 
 def lettuce(P, rng, at, size):
+    """After the user's preview of 2026-12-03: open, wavy-edged leaves round an upright heart."""
     a0 = rng.uniform(0, math.tau)
-    for i in range(6):                                   # outer ring, nearly flat
-        L = size * rng.uniform(0.5, 0.6)
-        leaf(P, at, a0 + i * math.tau / 6 + rng.uniform(-0.2, 0.2), L, L * 0.85, rng.uniform(0.35, 0.55), 0.7,
-             pm.LEAF_LIGHT, cup=0.3)
-    for i in range(4):                                   # the heart, cupped upright
-        L = size * rng.uniform(0.3, 0.38)
-        leaf(P, at, a0 + 0.4 + i * math.tau / 4, L, L * 0.9, rng.uniform(1.0, 1.2), 0.0, pm.LEAF_LIGHT, cup=0.35,
-             segs=1)
+    # (leaves, length x size, rise, curl, cup, lengths, turn)
+    for count, L0, elev, curl, cup, segs, turn in ((5, 0.68, 0.30, 0.55, 0.16, 3, 0.0),
+                                                  (4, 0.52, 0.80, 0.35, 0.20, 2, 0.6),
+                                                  (3, 0.30, 1.20, 0.10, 0.24, 2, 0.2)):
+        for i in range(count):
+            L = size * L0 * rng.uniform(0.9, 1.1)
+            picture_leaf(P, at, a0 + turn + i * math.tau / count + rng.uniform(-0.2, 0.2), L, L * 0.78,
+                         elev + rng.uniform(-0.1, 0.1), curl, cup, rng.randrange(2), segs)
 
 
 def greens(P, rng, at, size):
     a0 = rng.uniform(0, math.tau)
-    mat = pm.LEAF if rng.random() < 0.6 else pm.LEAF_DARK
+    mat = pm.PIC if rng.random() < 0.6 else pm.PIC_DARK
     for i in range(6):
         L = size * rng.uniform(0.7, 0.85)
-        leaf(P, at, a0 + i * math.tau / 6 + rng.uniform(-0.25, 0.25), L, L * 0.45, rng.uniform(1.0, 1.25), 0.8,
-             mat, cup=0.2)
+        drooping_leaf(P, rng, at, a0 + i * math.tau / 6 + rng.uniform(-0.25, 0.25), L, L * 0.52,
+                      rng.uniform(1.0, 1.25), 0.8, mat)
 
 
-def marigold(P, rng, at, size):
+MARIGOLD_STALK = [(0.87, 0.2), (0.88, 0.2), (0.88, 0.3), (0.87, 0.3)]   # the green middle of a head from below
+HEAD_UV = 0.125 * 0.85 / math.cos(math.pi / 8)     # the octagon round a head (85% of its cell, see the tool)
+
+
+def marigold(P, rng, at, size, v0=None):
+    """After the user's picture (2026-12-03): pinnate leaves fanning out low, and 3-5 heads on stalks above them,
+    all yellow or all orange."""
     a0 = rng.uniform(0, math.tau)
     for i in range(7):
-        L = size * rng.uniform(0.45, 0.55)
-        leaf(P, at, a0 + i * math.tau / 7, L, L * 0.6, rng.uniform(0.6, 1.0), 0.6, pm.LEAF_DARK, cup=0.3)
-    mat = pm.FLOWER_Y if rng.random() < 0.6 else pm.FLOWER_O
-    for _ in range(rng.randint(3, 5)):                   # pompoms over the leaves
-        r = rng.uniform(0, size * 0.3)
+        L = size * rng.uniform(0.5, 0.6)
+        droop = 0.5
+        half = rng.randrange(2)                          # the leaf or its mirror
+        picture_leaf(P, at, a0 + i * math.tau / 7 + rng.uniform(-0.2, 0.2), L, L * 0.5,
+                     rng.uniform(0.55, 0.9) + droop * 0.5, -2.0 * droop, 0.12, 0, 2, pm.MARIGOLD,
+                     rect=(0.0, 0.5, 0.5 - 0.5 * half, 1.0 - 0.5 * half), narrow=0.6)
+    if v0 is None:                                       # yellow (top row of the sheet) or orange
+        v0 = 0.5 if rng.random() < 0.6 else 0.0
+    for _ in range(rng.randint(3, 5)):
+        r = rng.uniform(size * 0.08, size * 0.32)
         a = rng.uniform(0, math.tau)
-        c = at + Vector((r * math.cos(a), r * math.sin(a), size * rng.uniform(0.45, 0.6)))
-        pompom(P, c, size * rng.uniform(0.12, 0.16), mat)
+        c = at + Vector((r * math.cos(a), r * math.sin(a), size * rng.uniform(0.4, 0.55)))
+        head(P, rng, at, c, size * rng.uniform(0.1, 0.13), v0)
 
 
-def pompom(P, c, r, mat, n=6):
-    """A flower head: a low six-sided bun (top cone, bottom cone)."""
-    ring = [c + Vector((r * math.cos(k * math.tau / n), r * math.sin(k * math.tau / n), 0.0)) for k in range(n)]
-    top, bot = c + UP * r * 0.7, c - UP * r * 0.4
-    for k in range(n):
-        a, b = ring[k], ring[(k + 1) % n]
-        P.poly([a, b, top], mat)
-        P.poly([b, a, bot], mat)
+def head(P, rng, root, c, r, v0, n=8):
+    """A flower head at c on a stalk from `root`: a low dome of the picture from above, a shallow cone of the
+    picture from below, facing a little away from the middle of the plant."""
+    side = Vector((c.x - root.x, c.y - root.y, 0.0))
+    nrm = (UP + side.normalized() * rng.uniform(0.1, 0.35) if side.length > 1e-4 else UP).normalized()
+    a = nrm.cross(Vector((0.0, 1.0, 0.0)) if abs(nrm.y) < 0.9 else Vector((1.0, 0.0, 0.0))).normalized()
+    b = nrm.cross(a)
+    w = c - root                                          # the stalk: a thin strip seen from the side
+    across = w.cross(Vector((w.y, -w.x, 0.0))).normalized() * 0.0025 if w.xy.length > 1e-4 else a * 0.0025
+    P._quad([root - across, root + across, c + across, c - across], MARIGOLD_STALK, pm.MARIGOLD)
+    spin = rng.uniform(0, math.tau)
+    R = r / math.cos(math.pi / n)                        # the octagon round the head's circle
+    ring = [c + (a * math.cos(spin + k * math.tau / n) + b * math.sin(spin + k * math.tau / n)) * R
+            for k in range(n)]
+    for u_mid, apex, sign in ((0.625, c + nrm * r * 0.35, 1), (0.875, c - nrm * r * 0.3, -1)):
+        uvs = [(u_mid + HEAD_UV * math.cos(k * math.tau / n) * sign, v0 + 0.25 + 2 * HEAD_UV * math.sin(k * math.tau / n))
+               for k in range(n)]
+        mid = (u_mid, v0 + 0.25)
+        for k in range(n):
+            j = (k + 1) % n
+            if sign > 0:
+                P._quad([ring[k], ring[j], apex], [uvs[k], uvs[j], mid], pm.MARIGOLD)
+            else:
+                P._quad([ring[j], ring[k], apex], [uvs[j], uvs[k], mid], pm.MARIGOLD)
 
 
 def onions(P, rng, at, size):
-    a0 = rng.uniform(0, math.tau)
-    for i in range(5):
-        L = size * rng.uniform(1.6, 2.2)
-        leaf(P, at, a0 + i * math.tau / 5, L, 0.022, rng.uniform(1.2, 1.45), 0.0, pm.LEAF, cup=0.0, segs=1)
+    """Five blades from one point, each a kite mapped onto one blade of the grass picture (as nature/grass.py:
+    the user, 2026-12-03, "the same texture we are using to the grass"), green blades only."""
+    from ..nature import grass
+    for _d, tip, left, right, t in grass.blades(size * 1.9, 5, 1.0, rng.randrange(1 << 30), dry=0.0):
+        uc, vm = (t["u0"] + t["u1"]) / 2, t["v0"] + grass.MID * (t["v1"] - t["v0"])
+        base, lft, top, rgt = (uc, t["v0"]), (t["u0"], vm), (uc, t["v1"]), (t["u1"], vm)
+        P._quad([at, at + left, at + tip], [base, lft, top], pm.GRASS)
+        P._quad([at, at + tip, at + right], [base, top, rgt], pm.GRASS)
 
 
-def seedling(P, rng, at, s, mat=pm.LEAF_LIGHT):
+def seedling(P, rng, at, s, mat=pm.LETTUCE):
     """A seedling `s` (0.5 - 1.5) times the usual: a thin stalk, then three small leaves at its top."""
     h = 0.035 * s
     a = rng.uniform(0, math.tau)
     side = Vector((math.cos(a), math.sin(a), 0.0)) * 0.003
     top = at + UP * h
-    P.poly([at - side, at + side, top + side, top - side], pm.LEAF)
+    P._quad([at - side, at + side, top + side, top - side], STALK_UV, mat)
     for i in range(3):
         L = 0.045 * s * rng.uniform(0.8, 1.2)
-        leaf(P, top, a + i * math.tau / 3, L, L * 0.6, rng.uniform(0.3, 0.7), 0.0, mat, cup=0.25, segs=1)
+        textured_kite(P, rng, top, a + i * math.tau / 3, L, L * 0.6, rng.uniform(0.3, 0.7), mat)
 
 
 CROP_FN = {"LETTUCE": (lettuce, 0.3), "GREENS": (greens, 0.36), "FLOWERS": (marigold, 0.3), "ONIONS": (onions, 0.16)}
@@ -156,7 +212,7 @@ def tray(P, rng, c, sx, sy, grow=1.0):
             Vector((c.x + sx / 2 - i, c.y + sy / 2 - i, zs)), Vector((c.x - sx / 2 + i, c.y + sy / 2 - i, zs))],
            pm.SOIL)
     nx, ny = max(1, int(sx / 0.08)), max(1, int(sy / 0.08))
-    mat = pm.LEAF_LIGHT if rng.random() < 0.6 else pm.LEAF
+    mat = pm.LETTUCE if rng.random() < 0.6 else pm.PIC
     for a in range(nx):
         for b in range(ny):
             x = c.x - sx / 2 + (a + 0.5) * sx / nx
@@ -175,4 +231,4 @@ def pot(P, rng, c, r=0.075, h=0.13, plant=True, n=8):
     soil = [c + Vector((p.x - c.x, p.y - c.y, 0.0)) * 0.92 + UP * (h - 0.015) for p in hi]
     P.poly(soil, pm.SOIL)
     if plant:
-        seedling(P, rng, c + UP * (h - 0.015), rng.uniform(1.6, 2.6), pm.LEAF)
+        seedling(P, rng, c + UP * (h - 0.015), rng.uniform(1.6, 2.6), pm.PIC)

@@ -331,3 +331,239 @@ interior parts, which the game hides unless you stand at the front door. export_
 (the gable and Mediterranean villas, shops and cottages have no such slab). Re-exported all 19 on 2026-12-01 ~15:00 (textures
 unchanged, node lists unchanged); old files in East Side/backups/game_east_houses_before_ceiling_edge_2026-12-01. Done while the
 user's Godot editor was open (started 14:54): it has to reimport them. Not seen in the running game yet.
+
+## Villa 3 lot furnished (2026-12-02)
+
+User: "furnish Villa 3 same as we did in Villa 2" (Villa 3 = villa-modern-2). `east_villa3_lot.py` + `villa3_garden.py` (same kit as
+Villa 2, reuse villa2_lot_kit / villa2_garden's bed + planted) put the yard in Villas/villa-modern-2.blend, collection
+"villa-modern-2 Yard"; backup East Side/backups/villa-modern-2_before_yard_2026-12-02.blend. The lot's own pool, terrace deck +
+pergola, driveway, front path and shrub bed stay; added: slab paths round both sides, dining set on the deck, outdoor kitchen,
+poolside loungers, gazebo, fire pit + woodshed, greenhouse + raised beds, kids' corner, 14 planting beds, hedges, trellises,
+rose arch, wisteria arbor, 20+ garden lights, boulders and trees (the last two stood in Godot). NOT exported to the game yet, no
+flower/yard LODs checked. The villa's ground is ~0.011 over its root (terrain 42.962), the yard uses 0.02 like Villa 2.
+
+## Dog house, modern sandbox, realistic shrubs (2026-12-02)
+
+User: (1) the dog house of Villa 2 and Villa 3 closer to the fence door; (2) a modern sandbox without logs in the modern playground;
+(3) realistic instead of low-poly trees and bushes. `villa_touchups_2026_12_02.py` (run per villa file, backups
+`East Side/backups/<villa>_before_touchups_2026-12-02.blend`) did all three on the saved files without rerunning the yard
+generators: the dog house stands beside the front path inside the door (Villa 2 (-2.3, -9.2), Villa 3 (3.4, -11.9)); the old log
+sandbox is Props > New > Playground > Sandbox (`SandboxNew` in playground_new/games.py, 2.7 m, rounded blue curb, red-capped corner
+posts, the old sand maps; blend rebuilt); the front beds' icosphere blobs and cones (villa_dress._front_garden: `<villa>_Shrubs`,
+`_ShrubsLight`) are now `shrub-<n>` in "<villa> Yard / <villa> Front Garden" at the same spots (Villa 2, 2.001, Villa 4 (modern-1),
+Villa 3; the Mediterranean villas have pots instead). New generator `nature/shrubs.py` (Nature > Bushes > Shrub: Round / Cypress, leaf
+cards in the hedge's pictures, Light leaves, LODs like the hedge; 280-1,000 triangles each at LOD0). The trees (treegen) were already
+leaf cards and stay. Not done: villa_dress still builds the blobs for a NEWLY generated villa; the old LOD1-3 of the villas still
+carry the blobs; the east houses' gardens (house.py) not looked at. Not exported to the game yet.
+
+## Round two (2026-12-02, later)
+
+`villa_touchups_b_2026_12_02.py` (backups `<villa>_before_touchups_b_2026-12-02.blend`): the low-poly shrub shapes are clay pots
+(material C_clay_pot: `<villa>_ShrubPots` at LOD0 from the first round's backup, the gable villas' LOD1-3 shrub slot recoloured; the
+modern villas' LODs never had shrubs); the entrance step is deeper (Villa 2 to y -8.0, Villa 3 to y -9.0); Villa 2's dog house is
+under the maple at the bottom left (-15.8, -6.4); bollards inside a driveway are removed (Villa 3 and Villa 4; villa_dress._bollards
+no longer makes them); long beds with pointed ends are rebuilt with blunt ends (villa2_garden.cap_ends adds a vertex to a short end
+edge; Villa 2: 8 beds, Villa 3: 7), their flowers with them.
+
+## Villa 4 and Villa 6 lots furnished (2026-12-02)
+
+User: "the same for villa-modern-1 and villa-gable-2-001, furnish the lots". `east_villa4_lot.py` + `villa4_garden.py` (villa-modern-1:
+Villa 3's house mirrored, its pool beside it on the right, so the kids' corner, fire pit, gazebo (the left side path runs straight
+into its steps) and kitchen garden are in the back yard) and `east_villa6_lot.py` + `villa6_garden.py` (villa-gable-2-001: Villa 2's
+house on a narrower lot, so the kids' corner moved to the left lawn by the pool, fire pit and kitchen garden are smaller). Shared
+helpers: `villa_lot_garden.py` (Lot: the fences as lines, wavy bed bands along them, trees, rocks, lights, arches). Both use the
+modern sandbox, the new shrub pots (ShrubPots), blunt-ended beds, no bollards in the driveway and the deeper entrance step
+(-8.1 / -8.0, via villa_touchups_b). Backups `East Side/backups/<villa>_before_yard_2026-12-02.blend`. 233 / 242 meshes, about
+94k / 100k triangles without trees. Not exported to the game yet; each lot script replaces the yard when rerun.
+
+## Villa 5 lot furnished, tree-focused (2026-12-02)
+
+User: villa-mediterranean-2 "less exotic, more green trees focused than flowers"; references `Desktop/ref/villas yards` (3 plans: big
+trees round the edge, hedge borders, lawns, curving stone paths, clipped shrubs, a cypress row, fruit-tree rows, pool + gazebo, kitchen
+garden + kids' corner). `east_villa5_lot.py` + `villa5_garden.py`: 14 big trees (oak, pine, cedar; stood in Godot like the others),
+a 3 x 2 maple orchard, 25 clipped shrubs (nature/shrubs.py) in loose groups along the fences and round the trunks, 11 cypresses (back
+row, flanking the door and the drive gate), tall hedges on three fences and low ones at the front, limestone slab paths (door -> front
+path, left lawn -> pool, right side -> play / kitchen garden / orchard), a gravel parking pad at the gate, loungers on both pool decks,
+a gazebo with its stairs toward the pool, greenhouse + raised beds, sandbox / kids' house / spring rider, and only 3 small flower beds
+(31 plants; Villa 3 has ~580). Lot: front fence y -22.65, left (-15.2, -22.4) -> (-20, 26.3), right (14.2, -21) -> (22.8, 25.4), back
+(-20, 26.3) -> (22.8, 25.4). Backup `East Side/backups/villa-mediterranean-2_before_yard_2026-12-02.blend`. Not exported yet.
+
+## Villa 3 greener (2026-12-02)
+
+User: "the same to villa-modern-2: minimize flowers, add more trees". `villa3_greener_2026_12_02.py` on the saved file (backup
+`villa-modern-2_before_greener_2026-12-02.blend`): all flower beds gone except street-right and orchard, the five planters that held
+flowers hold clipped balls, the trees made again (9 oaks, 4 pines with 1.5 m bare trunk, orchard maples; no red / autumn maples;
+smaller), 23 clipped shrubs in loose groups along the fences and round the trunks, a cypress row at the back. The other lots' yards
+(Villas 2, 4, 6) still have their flowers; east_villa3_lot.py / villa3_garden.py still build the flower version when rerun.
+
+## Villas re-exported, Villa 2's trees ship with it (2026-12-02)
+
+User: import the villas into the valley with their trees, "we are missing only the trees in Lot 2" (the other lots' trees were painted by hand
+in Godot). `export_valley.py east <the six villas>` re-exported all six (new yards, ShrubPots, steps, sandboxes...); game files before are in
+East Side/backups/game_east_villas_before_2026-12-02. `export_house.py` with `CS_TREES=1` (set by export_valley for `TREES_WITH` =
+villa-gable-2, env `CS_TREES_FOR` overrides) turns every yard `tree-*` (a geometry-nodes object) into an empty `tree-<species>-<n>` with
+`_Crown` (LOD0, nature/core.lod_meshes), `_LOD1`, `_LOD2` and `_LOD3` (the impostor card). Game: `OldNeighborhood.TREE_LODS` (oak
+45/100/200/700 m, pine 40/90/170/600, maple 35/80/150/500) via `_tree_ranges`, used for `tree-*` nodes that have LODs; `_foliage` already
+makes the leaves alpha-cut. 10 trees in Villa 2 (maples incl. red / autumn, one oak: Villa 2's own, not the greener ones of Villas 3 / 5).
+17 new pictures (leaves, bark, impostors) with their .import set to VRAM-compressed + mipmaps (normal_map for *_nor*). Test:
+tmp_test/test_villa_trees.gd (10 trees, all on the ground), tmp_test/shot_villa_trees.gd. To ship another villa's trees:
+`CS_TREES_FOR=villa-modern-2 python export_valley.py east villa-modern-2` (it would double the hand-painted ones).
+
+Later the same day (user: "import it to all Villas"): `TREES_WITH` is now all six villas (66 trees: Villas 2 / 6 10 each, Villa 3 17, Villa 4 10,
+Villa 5 19; Villa 1 has no yard). 19 more pictures (oak / pine leaves, pine bark, the impostors) set to VRAM-compressed + mipmaps.
+Found on the way: villas reuse prop names (tree-oak-1, hedge-1, flowers-bed-...), and Godot renames a second node of the same name to
+"@Node3D@N", which lost the prefix the game's rules go by (tree / flower ranges, foliage). `OldNeighborhood._place_buildings` now gives a
+colliding top node the suffix "__<building>" (tree-oak-1__villa-modern-2); the first keeps its plain name. This also fixes the yard props
+(hedges, beds, paths) of the villas once several had yards.
+
+## Realistic shrubs on Villas 4 and 6, and in the add-on (2026-12-02, later)
+
+User's screenshots: villa-modern-1 and villa-gable-2-001 still had low-poly cones / blobs in the front beds (Villa 3 had the leaf-card
+shrubs). Cause: round one's realistic shrubs never made it into those two files; round two had only turned the old shapes into clay pots
+(`<villa>_ShrubPots`). `villa_touchups_c_2026_12_02.py` grows a `shrub-<n>` out of every pot (villa-modern-1 4, villa-gable-2-001 10; the pots
+stay, as in Villa 3; backups `<villa>_before_shrubs_2026-12-02.blend`). The far LODs of these two villas still carry the pot shapes. Not exported.
+Add-on: `buildings/villa_dress._front_garden` no longer makes green blobs: it builds the clay pots and records the spots in
+`root["shrub_spots"]`; `buildings/villa_shrubs.grow()` (called at the end of `house.build`, after the LODs and the ground lift) makes the shrubs,
+parented to the villa root in "<villa> Front Garden". Rebuild Selected replaces them with the villa. Tested headless (modern + gable: 15 shrubs,
+no duplicates after a rebuild). The installed add-on needs the zip rebuilt / reinstalled (`tools/build_zip.py`) to get this.
+
+## East house 7 lot furnished (2026-12-02)
+
+User: furnish the houses' front and back yards, east-house-7 first: Intex pool, pergolas, walking paths, flowers, trees, a plantation section,
+wood storage, a small fire place. `east_house7_lot.py` + `house7_garden.py` (the villa lots' kit; the kit's `gen` now also builds `pool`) put the
+yard in houses/east-house-7.blend, collection "east-house-7 Yard"; backup East Side/backups/east-house-7_before_yard_2026-12-02.blend. House
+space (house at the origin, front -Y, ground 0, yard on 0.02), lot = the fence outline read from the road file (drive gate x -2.18..1.47, door
+x 1.82..2.84 at y -10.4). Contents: Intex pool (8 sides, 4.88 m) right of the terrace, a slatted 3.6 m square pergola with two loungers, a hexagon
+roof gazebo (sofa, armchairs, table) back left, L fire pit lounge + woodshed (`woodshed_new`) by the back hedge, greenhouse + raised beds +
+wheelbarrow / can / crate (gravel yard), slab paths (door, driveway, left side, back promenade, round the terrace to the pool / pergola / kitchen
+garden), 13 planting beds (286 plants), 16 clipped shrubs / cypresses (nature/shrubs.py), 7 hedges, 7 trees + 3 orchard maples (stood in Godot),
+boulders, 21 garden lights, bins, hose, dog house, terrace table and planters. 225 meshes, 77k triangles without trees. The first path slab
+after the sidewalk ring is 16 cm below the ring's top (the ring is level with the floor). NOT exported to the game yet; no LODs checked.
+A rerun replaces the yard.
+
+## East houses 8 and 9 lots furnished (2026-12-02)
+
+User: "do east-house-8 and east-house-9". `east_house_lot.py <8|9>` + `east_house_cfg.py` (per-house numbers: fence outline read from the road
+file, gates, doors, ring, terrace, positions) + `east_house_garden.py` (beds, hedges, clipped shrubs, trees, rocks, lights along the paths), the
+kit of east_house7_lot.py. Both lots are ~24 m wide (house 7's is 31), so there is no room beside the terrace: the back yard is a promenade
+with a row behind it (house 8: gazebo, fire pit + wood store, slatted pergola, Intex pool, greenhouse + beds at the back; house 9 the same, the
+greenhouse turned 90 deg). House 8's driveway gate is at the far left (drive runs beside the house), house 9's ends at the sidewalk ring. Same
+yard contents as house 7: 196 / 201 meshes, 66k / 66k triangles without trees, trees stood in Godot. Backups
+`backups/east-house-N_before_yard_2026-12-02.blend`. NOT exported; the two yards have only been checked in top-down renders. A rerun replaces the yard.
+
+## East houses 10 and 11 lots furnished (2026-12-02)
+
+User: "east-house-10 and east-house-11". Same `east_house_lot.py <n>` / `east_house_cfg.py` / `east_house_garden.py`, generalised: the cfg now says
+which side the terrace, the side path and the door bed are on (`side` sign, `door_side`, `deck`), optional explicit `bins`, `dog`, `balls`, `cyp`,
+`wall_bed`, `front_left/right`, `extra_paths`, `right_idx` (which outline points are the right fence), `no_cyp`.
+- **House 10** (19.2 x 10.8 m, lot 43 x 28 m) FACES +Y (its door is at y +5.3, the street at +12.9, drive gate far right of the front): built in a
+  frame turned 180 deg (cfg outline given turned; `rot180` turns every top-level yard object back about Z at the end), so the cfg numbers are in
+  that frame. Pool + pergola by the terrace, gazebo / fire pit + wood store / greenhouse + beds in a row at the back, drive on the far side.
+- **House 11** (9.6 x 7.2 m): terrace on the LEFT (-X), drive gate beside the front door, so the drive is a short pad (ends y -7, the spur to the
+  right-hand side path crosses beyond it); pool + pergola on the right side, the back row behind the promenade.
+- Door-flank cypresses moved off the door planters (they sat on the same spot in 8 / 9; both re-run). Not exported; top-down renders only.
+
+## Car platforms, door landings and walks, houses 7-17 (2026-12-02)
+
+User: a platform for the parking entrance and for the door from the road, 6-7 m deep for the cars, the walk to the house door like the Villas, and the
+houses' paths must not collide with the car platform. `east_house_entrance.py` (data `east_entrance_data.py`, read from the road file's fence gates /
+doors and the house files; `east_house_entrance_run.py` for houses without a yard script): solid blocks in "east-house-N Yard" / "east-house-N Entrance":
+- **Drive**: the gate's width (Gate Left + Right), from the road's edge (1.2 m outside the fence line: the road file's asphalt starts there) 6.5 m
+  inward, stopping 0.3 m short of the sidewalk ring when the gate is in front of the house; material C_path (the villas' drive), top 0.04.
+- **Landing** 1.8 x 1.6 m at the road's edge at the fence door, **Walk** 1.4 m (straight runs, a jog where the two doors are not in line: houses 8, 17),
+  **Steps** two low steps (0.10, 0.15) up to the ring (top 0.20). C_sidewalk.
+- Yards 7-11 rebuilt with it (their own drive / front path / gravel apron are gone; `east_house_lot.run` cuts any path at the platform's edge, 0.25 m short
+  of it); beds near the walk moved off (beds swell ~0.3 m when smoothed), hedges leave the landing's width free, dog houses / lamps / cypresses off the
+  blocks. `ent.check` lists every yard object whose footprint overlaps the entrance's blocks: 0 for all of 7-11 (12-17 have no yard). Backups of the
+  yards before this: backups/east-house-N_before_entrance_2026-12-02.blend (7-11), and the plain files for 12-17.
+- Houses 8 and 10 have their gate far to one side: their old long drives are now the 6.5 m platform. House 16's fence is skewed (gate y -9.6, door y -11.25):
+  each block starts at its own opening's road edge. The road file's sidewalk cuts at the gates / doors are the user's: the blocks reach 1.2 m past the fence line,
+  check that edge against the asphalt. Not exported; no collision / game side yet.
+
+### Entrance aligned to the road (2026-12-02, same day)
+
+User's screenshots: the platforms met the road in a weird way (square end 3 cm above the asphalt, bare gaps on skewed lots) and house 10 had nothing.
+- The road raster has a **hole (sidewalk cut) as wide as each gate and each fence door (1 m)** with raised sidewalk (z 0.11) either side and asphalt (0.01) beyond.
+  `east_entrance_edges.py` (ray casts in the road file with house instances / fences hidden; regenerate when the road changes) holds each cut's sides at the
+  fence end and the road end (they are skewed on lots not parallel to the street: houses 8, 12, 16, 17) and the asphalt's edge across it.
+- `east_house_entrance.parts` now builds an **Apron** per cut (closed ramp mesh: outer edge on the asphalt's edge at z 0.01, rising to 0.04 at the fence line, sides
+  = the cut's sides), the **Drive** (the gate's width / the cut's sides, from the fence line to 6.5 m in from the road's edge), a **Landing** (1.0 m deep, cut wide)
+  and the 1.4 m **Walk** + steps. Verified in the road file (ray casts across every apron edge: height step <= 1 mm, no gaps, no seam gaps), houses 7-17.
+- House 10: the yard is built in a frame turned 180 deg and turned back at the end; the entrance had been built BEFORE the turn and was turned away with it.
+  `east_house_lot.py` now builds it after the turn.
+- Also moved: house 7's lamp at the platform's end, house 8's front-left bed (1 m clear of the platform now).
+
+## East houses 12-17 lots furnished (2026-12-02)
+
+User: "furnish the yards for 12-17". Same `east_house_lot.py <n>` / `east_house_garden.py` / entrance as 7-11, but their layout is generated from the lot
+geometry (`east_house_auto.py`, the raw fence points of each lot in RAW): lots are ~30 x 31 m with skewed / bowed street fences (12, 16, 17), so the lot's street
+side is a polyline (`east_house_garden.PolyLot`: hedges cut at the bends, front beds follow the fence). T = the terrace's side, the side path and the drive are on
+the other side. Promenade at y = ring + 3.1; row 1 from the terrace side's fence: Intex pool, slatted pergola, fire pit, gazebo; row 2: raised beds in the middle of a
+connecting walk, greenhouse on the terrace side, wood store opposite. 181-199 meshes, 69-73k triangles without trees, trees stood in Godot. Overlap check with
+the entrance: none. Top-down renders only. Also: houses 8 / 9 re-run (a shrub sat on their side walk), `villa2_garden.planted` skips a bed with no plants.
+
+## Shop parking lots (2026-12-02)
+
+User: "parking lots near the shops before we import everything". `east_shop_parking.py` (run on "East Side Road and env.blend"; backup
+backups/East Side Road and env_before_parking_2026-12-02.blend; a rerun replaces the collection "ES Parking") builds, in each shop row's own frame:
+- **Shops 1-3** front the road with 2-3 m to spare, so their lot is WEST of them (shop space x -35..-15, 20 x 22 m), its road side on the road's raised
+  sidewalk (edge ray-cast, the lot floor 3 mm above it: z 43.095), two 5 m entrances: wedges that start 3 mm thick on the asphalt 0.6 m out, climb to the
+  sidewalk at the curb and run flat to the lot; 12 stalls (6 x 2 rows back to back) and a 4.4 m connecting lane on the shops' side.
+- **Shops 4-6** face open grass: the lot is in FRONT of them (27 x 22 m, aisle next to their sidewalk), 16 stalls (8 x 2), a 6.2 m lane at the north
+  end and a 6 m access drive (12.3 m) from it to road-main, ending in the same kind of wedge over the curb.
+Layout both: aisle 6 / stalls 5 (2.6 wide) / stalls 5 / aisle 6. Objects road-parking-<row>, -ramps, -lines, -kerb (the game's EastSide draws and
+collides road-*), materials C_parking_asphalt (the East Side asphalt picture), C_parking_line, C_parking_kerb; two double-arm street lamps per lot
+(lamp-new-street-double-*, no light in the game yet). The ground under the lots: the terrain there was not checked (the slab has a 0.4 m skirt). Not exported.
+
+### Shops: sidewalks, parking and road joined; realistic plants (2026-12-02, later)
+
+User's screenshot: the road's sidewalk, the shops' raised sidewalk (15 cm higher, with a bare strip between them) and the parking did not join. Now one
+flush surface at 43.095:
+- `east_shop_touchups.py` (per shop file; backups `<row>_before_touchups_2026-12-02.blend`): <row>_Sidewalk and _SidewalkRing tops lowered from 0.0 to
+  -0.065 in the row's space (world 43.095; the parts carry the 0.15 ground lift, so the script works in the row's space); each door's half step is now two
+  steps (0.045, then the floor at 0.15). The leaf blobs of <row>_Props are gone (pots and window boxes kept): a clipped shrub (nature/shrubs.py) grows out
+  of every door pot (1-3: 3, 4-6: 4) and every window box holds geraniums / petunias / marigolds (villa2_garden.planted, flower LODs; 1-3: 8, 4-6: 11),
+  filed in "<row> Yard / <row> Shop Plants". LOD1-3 rebuilt (lod.build).
+- `east_shop_parking.py` (rerun; backup `East Side Road and env_before_forecourt_2026-12-02.blend`): road-parking-shops-1-3-walk paves (C_sidewalk, the
+  sidewalks' own pavers) the strip between the road's sidewalk and the shops' sidewalk (its road edge ray-cast, 0.8-1.7 m wide) and a 1.75 m walkway
+  between the lot and the shops' west side; the lot's east kerb and the 4-6 lot's front edge are flush kerb lines (4 mm) instead of raised kerbs; the 4-6
+  lot now starts at the shops' sidewalk (y -6.75). Not exported.
+
+## Parking kerb corners + east re-export (2026-12-03)
+- `east_shop_parking.py`: the raised kerb is one strip (`kerb_strip`, path of inner/outer points, shared corner vertices) instead of
+  boxes per side that left a notch at every corner; `KERBS_1_3` / `KERBS_4_6` hold the paths; "ES Parking" is created under "East Side"
+  (export_env.py only exports that collection); lot asphalt = plain `textures/asphalt/asphalt_02_diff.jpg`; `main()` runs only as a script.
+- `east_parking_kerb_corners.py`: one-off that rebuilt only the two `-kerb` meshes in the road file (backup `..._before_kerb_corners_2026-12-03.blend`).
+- `export_house.py`: tree impostor pictures named `<building>_<tree>_LOD3` (tree-maple-1 is a different tree in different villas).
+- `export_valley.py`: skips `*_before_*` files; the texture clash check only records files a run actually wrote.
+
+## Shared yard trees (2026-12-03)
+- `tree_library.py` (plain Python): VARIANTS (14: 4 maple, 4 oak, 4 pine, 1 red maple, 1 autumn maple; source villa + tree), `pick()`.
+- `export_tree_library.py` (Blender, per source villa; `python export_valley.py trees`): each variant's LOD0-2 + impostor at the origin ->
+  game `data/models/valley/trees/tree-lib-<variant>.gltf` + `library.json` (kind, height = object dimensions.z read BEFORE lod_meshes, as
+  export_house reads it). Bump nodes stripped (else the bark height map ships as a normal map).
+- `export_house.py`: CS_TREES now writes `<villa>.trees.json` (name, variant, Godot transform) instead of tree meshes; the game instances
+  the variants (OldNeighborhood._place_trees). Change a variant -> `trees`, then re-export the villas.
+
+## Shops 1-3 one paving, GF floors, house 7 declutter (2026-12-03)
+- `east_shop_parking.forecourt` builds ONE paving from the asphalt edge (`road.scan`) to the shop fronts (YFAC -4.15) plus the west walkway;
+  `cut_road_walk` bisects the road raster's `C_sidewalk` at its ends and deletes what lies under it; UV = `SIDEWALK_UV` (planar, UVMeters fit).
+- `east_shops13_one_paving.py -- road | -- shop`: one-off; shop mode deleted the front paving + C_curb strip (the "concrete line") of
+  `east-shops-1-3_Sidewalk` (top faces at local z -0.065), door steps kept. Backups `*_before_one_paving_b_2026-12-03.blend`.
+- `export_house.py group_of()`: `_GF_*_Floor` -> Exterior (the door rule hid them; dirt showed through door / pane gaps up close).
+  All east buildings re-exported with it.
+- `east_house7_declutter.py`: dog house moved (DOG), shrub-9/10 + lamp-new-garden-4 removed, hedge-1 rebuilt to end at x -3.95,
+  gravel-kitchen-garden squeezed to x 18.3, `clear_plants()` drops flower-bed islands under solid objects (1,279 at LOD0).
+  Left as is: the bins still stand on a bed corner (no plants under them); bed terrace-edge is sparse (it lay under the path slabs).
+- `east_house17_declutter.py [-- dry]`: house 17, the same in Blender as in the game. `free_spot(o, ...)` = nearest overlap-free place
+  (BVH vs every other solid top object, CLEAR 0.08, TRUNK 0.7, LOT box): dog house, crate, wheelbarrow, lamp 7, lamp 9, shrub-5;
+  shrub-6 removed; path-slabs-7 cut at the gravel edge; path-slabs-4 onto path 2's line, path-slabs-3 +2 slabs at the corner;
+  paths 4-7 0.04 m off path 3; clear_plants() (2,495 islands, almost all hidden inside the front hedges). east_house7_declutter.py
+  is importable now (main only as a script).
+
+## River bridge (2026-12-03)
+`make_river_bridge.py` built `valey/Bridge/river-bridge.blend` (modern two-way bridge, 109.9 m) from the west road's bank top
+to road-curve-main's first point; `export_valley.py bridge` ships it (`export_bridge.py`). Details: the game's knowledge pack,
+"River bridge".
+Later the same day the bridge was lengthened to 122.8 m, ending on the flat main road at Blender (-92.0, -17.209); the
+road-main-raster ramp west of it was cut away (`bridge_road_ends.py -- east`, backup in East Side/backups).

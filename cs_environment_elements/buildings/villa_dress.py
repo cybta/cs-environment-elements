@@ -21,6 +21,7 @@ import math
 import random
 
 import bmesh
+import bpy
 from mathutils import Vector
 
 from .house_walls import OUTDOOR
@@ -250,6 +251,7 @@ def _bollards(c):
             spots += [(mid - 1.05, y), (mid + 1.05, y)]
     if c.drive:
         x0, x1, _ = c.drive
+        spots = [s for s in spots if not x0 - 0.05 < s[0] < x1 + 0.05]      # none in the middle of the parking space
         outer = x0 - 0.3 if (x0 + x1) / 2 < c.W / 2 else x1 + 0.3
         spots += [(outer, y) for y in (-FRONT_YARD + 0.6, -FRONT_YARD / 2, -0.6)]
     posts, glow = [], []
@@ -338,6 +340,7 @@ def _front_garden(c, rng):
         spans = [p for a, b in spans for p in ((a, min(b, d0)), (max(a, d1), b)) if p[1] > p[0]]
     spans = [(a, b) for a, b in spans if b - a > 0.8]
     gravel, beds, edging, shrubs, light, cones = [], [], [], [], [], []
+    spots = []        # where the realistic shrubs of villa_shrubs grow (the blob / cone shapes stay as their clay pots)
     for a, b in spans:
         gravel.append((a, wall - strip, G, b, wall, G + 0.03))
         y0, y1 = wall - strip - deep, wall - strip
@@ -351,12 +354,27 @@ def _front_garden(c, rng):
             x = a + 0.6 + (b - a - 1.2) * (k + 0.5) / n + rng.uniform(-0.12, 0.12)
             y = (y0 + y1) / 2 + rng.uniform(-0.35, 0.35)
             r = rng.uniform(0.28, 0.42)
-            (shrubs if rng.random() < 0.6 else light).append(_blob(x, y, G + 0.07 + r * 0.55, r, r * 0.75, rng))
+            is_dark = rng.random() < 0.6
+            (shrubs if is_dark else light).append(_blob(x, y, G + 0.07 + r * 0.55, r, r * 0.75, rng))
+            spots.append(dict(kind="ROUND", x=x + c.center.x, y=y + c.center.y, z=G + 0.07 + r * 0.55 - r * 0.675 + c.center.z,
+                              width=2 * r * 1.1, height=2 * r * 0.75 * 1.15, light=not is_dark))
         for x in (a + 0.35, b - 0.35):
-            cones.append(_cone(x, y1 - 0.45, G + 0.07, rng.uniform(0.24, 0.3), rng.uniform(1.3, 1.8)))
+            cr, ch = rng.uniform(0.24, 0.3), rng.uniform(1.3, 1.8)
+            cones.append(_cone(x, y1 - 0.45, G + 0.07, cr, ch))
+            spots.append(dict(kind="CYPRESS", x=x + c.center.x, y=y1 - 0.45 + c.center.y, z=G + 0.07 + c.center.z,
+                              width=2 * cr * 1.05, height=ch, light=False))
     c.add("Gravel", gravel, _mat(c, "gravel", "paving", (0.36, 0.33, 0.3)))
     c.add("Beds", beds, _mat(c, "mulch", "paving", (0.08, 0.055, 0.04)))
     c.add("BedEdging", edging, _mat(c, "fascia", "trim", (0.05, 0.05, 0.06)))
-    dark = _mat(c, "shrub", "accent", (0.04, 0.15, 0.03))
-    _plants(c, "Shrubs", shrubs + cones, dark)
-    _plants(c, "ShrubsLight", light, _mat(c, "shrub_light", "accent", (0.1, 0.22, 0.05)))
+    # The blob / cone shapes are clay pots now (user, 2026-12-02); villa_shrubs.grow() puts a real shrub in each
+    _plants(c, "ShrubPots", shrubs + cones + light, _clay(c))
+    from . import villa_shrubs
+    villa_shrubs.record(c.root, spots)
+
+
+def _clay(c):
+    mat = bpy.data.materials.get("C_clay_pot")
+    if mat is None:
+        from ..core import neighborhood_materials as nm
+        mat = nm._new("C_clay_pot", (0.56, 0.22, 0.09), 0.78)[0]
+    return mat

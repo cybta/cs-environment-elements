@@ -8,8 +8,8 @@ kick board, three front and three back posts, slatted back and side walls (horiz
 boards with gaps), a lean-to roof falling to the back: rafters, a board deck, a dark felt
 cover and a front fascia. Two bays of split firewood fill it to about 1.3 m: the front row
 is real logs (rounds, halves, quarters and wedges, end grain with rings and cracks, pine bark on
-the round side, split wood on the flat sides); behind it a filler block wears the same
-wood, so the store reads full through the wall gaps.
+the round side, split wood on the flat sides), each running the full depth to the back wall (stopping
+short of a back post), so the store reads full through the wall gaps (no filler block, 2026-12-03).
 
 Origin: floor, centre; front (open side) to -Y. Slots: 0 wood (WoodPine / fence planks),
 1 RoofFelt, 2 Firewood (one atlas: end grain, bark, split wood).
@@ -249,7 +249,8 @@ def log(cx, cz, y0, y1, R, kind, spin):
         for l, uv in zip(f.loops, uvs): l[uvl].uv = uv
 
 def stack(x0, x1, z0, z1, y0, y1):
-    """One bay: the front row of logs, ends to the front, and a filler block behind."""
+    """One bay: logs, ends to the front, each the full depth of the bay (front y0 to back y1; user, 2026-12-03: no
+    filler block behind a short front row any more)."""
     cell = 0.135
     row = 0
     z = z0 + cell / 2
@@ -261,25 +262,21 @@ def stack(x0, x1, z0, z1, y0, y1):
             kind = rng.choices(("round", "half", "quarter", "third"), (0.25, 0.3, 0.25, 0.2))[0]
             R = {"round": 0.068, "half": 0.09, "quarter": 0.12, "third": 0.105}[kind] * rng.uniform(0.85, 1.12)
             yy = y0 + rng.uniform(-0.03, 0.02)
-            log(x + rng.uniform(-0.01, 0.01), z + rng.uniform(-0.01, 0.01), yy, yy + rng.uniform(0.36, 0.42), R, kind,
+            # to the back wall, or to just before a back post where the log's reach overlaps one
+            by_post = any(abs(x - px) < R * 1.1 + POST / 2 + 0.01 for px in (-W / 2 + POST / 2, 0.0, W / 2 - POST / 2))
+            yb = min(y1, D / 2 - POST - 0.005) if by_post else y1
+            log(x + rng.uniform(-0.01, 0.01), z + rng.uniform(-0.01, 0.01), yy, yb - rng.uniform(0.0, 0.03), R, kind,
                 rng.uniform(0, 2 * math.pi))
             x += cell
         z += cell * 0.88
         row += 1
-    fill = box((x0 + 0.01, y0 + 0.3, z0), (x1 - 0.01, y1, z1 - cell * 1.3))
-    for f in fill:
-        f.material_index = FIRE_I
-        f.normal_update()
-        for l in f.loops:                                                # split-wood sides all round
-            p = l.vert.co
-            l[uvl].uv = ((p.x if abs(f.normal.x) < 0.5 else p.y) * 0.6 % 1.0, 0.02 + 0.46 * ((p.z * 0.8) % 1.0))
 
 def build(name, wood):
     begin()
     shed()
     inner = W / 2 - POST - 0.03
     for bx0, bx1 in ((-inner, -POST / 2 - 0.03), (POST / 2 + 0.03, inner)):
-        stack(bx0, bx1, FLOOR + 0.005, FLOOR + 1.3, -D / 2 + 0.12, D / 2 - 0.06)
+        stack(bx0, bx1, FLOOR + 0.005, FLOOR + 1.3, -D / 2 + 0.12, D / 2 - 0.02)   # back posts' inner face: D/2 - POST
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     return finish(name, material=[wood, "RoofFelt", "Firewood"])
 

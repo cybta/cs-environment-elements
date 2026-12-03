@@ -75,6 +75,42 @@ for o in props + [c for p in props for c in p.children_recursive]:
 print("YARD AUTO LODS %d props: %d -> %d triangles at their last level" % yard_auto_lods.build(
     [p for p in props if not p.name.startswith("flowers-bed-")]))
 props = [o for o in scene.objects if o.parent is None and o is not root and o.type != "CURVE" and not o.name.startswith(LEAVE_OUT)]
+
+
+def tree_placements():
+    """The yard's trees (CS_TREES=1) as <out>.trees.json next to the .gltf (user, 2026-12-03: one shared set of trees): per
+    tree its name, the shared variant (tree_library.pick: same species, nearest height) and its transform in the building's
+    space, Godot axes, scaled to the tree's height and turned at random. The game instances
+    data/models/valley/trees/tree-lib-<variant>.gltf there (OldNeighborhood._place_trees). No tree meshes in the .gltf."""
+    import json
+    import math
+    from mathutils import Matrix
+    import tree_library
+    path = os.path.splitext(OUT)[0] + ".trees.json"
+    if os.environ.get("CS_TREES") != "1":
+        if os.path.exists(path):
+            os.remove(path)                   # this exporter's own older output
+        return
+    lib = tree_library.load()
+    C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))    # Blender (Z up) -> Godot (Y up)
+    trees = []
+    for t in sorted([o for o in scene.objects if o.parent is None and o.name.startswith("tree-") and o.type == "MESH"
+                     and o.get("treegen")], key=lambda o: o.name):
+        height = t.dimensions.z
+        variant, scale, yaw = tree_library.pick(lib, t.treegen.species, height, "%s/%s" % (root.name, t.name))
+        m = t.matrix_world @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(scale, 4)
+        g = C @ m @ C.inverted()
+        trees.append({"name": t.name, "variant": variant,
+                      "basis": [round(g[r][c], 6) for c in range(3) for r in range(3)],
+                      "origin": [round(g[r][3], 4) for r in range(3)]})
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"library": tree_library.RES_DIR, "trees": trees}, f, indent=1)
+    used = sorted({t["variant"] for t in trees})
+    print("TREES %d placed from %d shared variants: %s" % (len(trees), len(used), ", ".join(used)))
+
+
+tree_placements()
+
 no_lods = {c for p in props for c in p.children_recursive if c.get("lod", 0) < 0}
 COTTAGE = root.name.startswith("cottage-")
 FRONT_DOOR = ("_GF_Doors", "_GF_FrontDoor", "_EntranceDoor")
@@ -146,6 +182,8 @@ for o in list(root.children):
 def group_of(sfx):
     if COTTAGE:      # as export_old_neighborhood.py did: every floor inside
         return "Inside" if any(k in sfx for k in INTERIOR) else "Glass" if sfx.endswith("Glass") else "Exterior"
+    if sfx.startswith("_GF_") and sfx.endswith("_Floor"):
+        return "Exterior"    # the ground-floor slabs always drawn (2026-12-03): hidden, every gap under a door / pane showed the dirt below
     if any(k in sfx for k in INTERIOR) and not any(k in sfx for k in OUTSIDE_FLOORS):
         return "Inside"
     return "Glass" if sfx.endswith("Glass") else "Exterior"

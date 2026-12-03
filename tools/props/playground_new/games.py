@@ -6,7 +6,7 @@ import math
 from mathutils import Vector
 
 import tower
-from pg_kit import CHAIN, STEEL, V, X, Y, Z, ellipse, fillet, lerp, smooth_outline
+from pg_kit import CHAIN, SAND, STEEL, V, X, Y, Z, ellipse, fillet, lerp, smooth_outline
 
 BEAM = 2.22                  # the swings' beam
 
@@ -214,9 +214,47 @@ def dome():
     return {"": (draw, (0, 0, 0))}
 
 
+def sandbox():
+    """A square of sand in a rounded blue plastic curb (no logs), a red-capped post at each corner. 2.4 m of sand, curb
+    15 cm wide and 30 cm high, sand 10 cm under its top."""
+    half, rc, t, hc, top = 1.2, .45, .15, .30, .20
+    prof = [(0, 0), (0, hc - .03), (.03, hc), (t - .03, hc), (t, hc - .03), (t, 0)]      # the curb's section: d out from its inner edge, up
+
+    def outline(m, off):
+        n = m.n(7)
+        c, R, pts = half - rc, rc + off, []
+        for sx, sy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+            for i in range(n + 1):
+                a = math.radians(a0 + 90 * i / n)
+                pts.append((sx * c + R * math.cos(a), sy * c + R * math.sin(a), math.cos(a), math.sin(a)))
+        return pts
+
+    def draw(m):
+        base = outline(m, 0)
+        m.grid([[V(x + nx * d, y + ny * d, z) for d, z in prof] for x, y, nx, ny in base], "blue", closed=True, caps=False, loop=True)
+        for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            k = (half - rc) + (rc + t / 2) * .7071
+            m.post(sx * k, sy * k, hc, hc + .32, .045, "blue", "red")
+        # the sand: rings of the inner outline closing toward the middle, heaped a little
+        shrink = (1.0, .72, .45, .2)
+        rings = [[V(x * s, y * s, top + .035 * (1 - s * s)) for x, y, _nx, _ny in outline(m, -.01)] for s in shrink]
+        k, verts, faces, uvs = len(rings[0]), [], [], []
+        for r in rings:
+            verts += r
+        verts.append(V(0, 0, top + .035))
+        for i in range(len(rings) - 1):
+            for j in range(k):
+                faces.append((i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j))
+        for j in range(k):
+            faces.append(((len(rings) - 1) * k + j, (len(rings) - 1) * k + (j + 1) % k, len(verts) - 1))
+        uvs = [[(verts[i].x / 1.2, verts[i].y / 1.2) for i in f] for f in faces]
+        m.put(verts, faces, SAND, uvs)
+    return {"": (draw, (0, 0, 0))}
+
+
 def play_tower():
     return {"": (tower.build, (0, 0, 0))}
 
 
 PIECES = {"PlayTowerNew": play_tower, "SwingSetNew": swing, "MerryGoRoundNew": merry_go_round, "SpringRiderNew": spring_rider,
-          "SlideNew": slide, "SeesawNew": seesaw, "MonkeyBarsNew": monkey_bars, "ClimbingDomeNew": dome}
+          "SlideNew": slide, "SeesawNew": seesaw, "MonkeyBarsNew": monkey_bars, "ClimbingDomeNew": dome, "SandboxNew": sandbox}

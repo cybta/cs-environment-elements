@@ -35,6 +35,7 @@ class BUSHES_Settings(PropertyGroup):
         ("FLOWERING", "Flowering Bush", "Leaves close together at the ground opening up at the top, with flowers"),
         ("CARDS", "Grass Cards", "The cheapest grass: crossed cards with a picture of a clump, 2 triangles a card"),
         ("HEDGE", "Hedge", "A clipped hedge built to size: a leafy box with sprigs sticking out"),
+        ("SHRUB", "Shrub", "A realistic leafy shrub or a slim cypress, in leaf cards with LODs"),
         ("FLOWERS", "Flowers", "Tulips, hibiscus and petunias: one plant or a bed, with LODs")])
     seed: IntProperty(name="Seed", default=1, min=1, description="Which way each blade or frond points")
     # grass
@@ -235,6 +236,10 @@ class BUSHES_PT_panel(Panel):
         if g.kind == "HEDGE":                # its own settings, buttons and LODs
             from . import hedge
             hedge.draw(layout, context)
+            return
+        if g.kind == "SHRUB":
+            from . import shrubs
+            shrubs.draw(layout, context)
             return
         if g.kind == "FLOWERS":
             from . import flowers

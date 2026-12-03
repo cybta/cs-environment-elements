@@ -23,9 +23,14 @@ NAMES = [
     "C_gutter",                # ALU: light metal (panel frames, ridge cap, flashing)
     "C_villa_trim",            # DARK: anthracite steel (hinges, handles)
     "C_stone",                 # STONE: stepping stones
+    "Nature_GrassBlades",      # GRASS: the grass tuft's blade picture (nature/grass.py), on the beds' onions
+    "C_lettuce_leaves",        # LETTUCE: the user's two leaf pictures (tools/make_lettuce_textures.py)
+    "C_leaf_pictures",         # PIC: the same leaves, tinted mid green (chard, seedlings)
+    "C_leaf_pictures_dark",    # PIC_DARK: and dark green (kale)
+    "C_marigold",              # MARIGOLD: the user's marigold picture, leaf and heads (tools/make_marigold_textures.py)
 ]
 (WOOD, SOIL, LEAF, LEAF_DARK, LEAF_LIGHT, FLOWER_Y, FLOWER_O, TRAY, POT, POLY, GLASS, SOLAR, ALU, DARK,
- STONE) = range(len(NAMES))
+ STONE, GRASS, LETTUCE, PIC, PIC_DARK, MARIGOLD) = range(len(NAMES))
 
 # The far look of the see-through panels (buildings/lod.py "lod_mat"): opaque, so the culled-away inside does not
 # show as a hole; tinted by the plants a greenhouse is full of
@@ -93,6 +98,51 @@ for _k, _f in {
     GLASS_LOD: _plain((0.12, 0.17, 0.13), 0.08),
 }.items():
     nm._SPECIAL.setdefault(_k, _f)
+
+
+def _grass_blades(name):
+    """The same alpha-cut blade picture as Nature > Bushes > Grass (user, 2026-12-03: the onions in its texture)."""
+    import os
+    from ..nature import grass
+    return grass.cutout_material(name, os.path.join(grass.TEX, "grass_blades_diff.png"))
+
+
+nm._SPECIAL.setdefault("Nature_GrassBlades", _grass_blades)
+
+
+def _lettuce_leaves(name, tint=None):
+    """The user's leaf sheet, cut out; `tint` multiplies its colour (exports to glTF as the base colour factor)."""
+    import os
+    from ..nature import grass
+    tex = os.path.join(os.path.dirname(__file__), "textures", "lettuce")
+    mat = grass.cutout_material(name, os.path.join(tex, "lettuce_leaves_diff.png"),
+                                os.path.join(tex, "lettuce_leaves_nor.png"), rough=0.55)
+    nt = mat.node_tree
+    base = nt.nodes["Principled BSDF"].inputs["Base Color"]
+    if tint and base.links and base.links[0].from_node.type == "TEX_IMAGE":
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.location = (-300, 300)
+        mix.inputs[0].default_value = 1.0
+        nt.links.new(base.links[0].from_socket, mix.inputs[6])
+        mix.inputs[7].default_value = (*tint, 1.0)
+        nt.links.new(mix.outputs[2], base)
+    return mat
+
+
+nm._SPECIAL.setdefault("C_lettuce_leaves", _lettuce_leaves)
+for _k, _t in {"C_leaf_pictures": (0.5, 0.72, 0.4), "C_leaf_pictures_dark": (0.22, 0.4, 0.24)}.items():
+    nm._SPECIAL.setdefault(_k, lambda n, t=_t: _lettuce_leaves(n, t))
+
+
+def _marigold(name):
+    import os
+    from ..nature import grass
+    return grass.cutout_material(name, os.path.join(os.path.dirname(__file__), "textures", "marigold",
+                                                    "marigold_diff.png"), rough=0.7)
+
+
+nm._SPECIAL.setdefault("C_marigold", _marigold)
 
 
 def compact(parts):

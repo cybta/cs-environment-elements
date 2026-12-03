@@ -67,9 +67,9 @@ def _set(g, kw):
 
 
 def gen(z, what, x, y, rot=0.0, h=GROUND, **kw):
-    """One of the generators: what = table / pergola / firepit / planter / hedge / greenhouse / beds."""
-    from cs_environment_elements.nature import hedge
-    from cs_environment_elements.props import firepit, pergola, plantation, planter, table
+    """One of the generators: what = table / pergola / firepit / planter / hedge / shrub / pool / greenhouse / beds."""
+    from cs_environment_elements.nature import hedge, shrubs
+    from cs_environment_elements.props import firepit, pergola, plantation, planter, pool, table
     sc = ctx.scene
     sc.cursor.location = (0, 0, 0)
     if what in ("greenhouse", "beds"):
@@ -80,7 +80,9 @@ def gen(z, what, x, y, rot=0.0, h=GROUND, **kw):
         mod, g, pre = {"table": (table, sc.cs_table, table.prefix), "pergola": (pergola, sc.cs_pergola, pergola.prefix),
                        "firepit": (firepit, sc.cs_firepit, lambda _g: firepit.PREFIX),
                        "planter": (planter, sc.cs_planter, planter.prefix),
-                       "hedge": (hedge, sc.cs_hedge, lambda _g: "hedge")}[what]
+                       "hedge": (hedge, sc.cs_hedge, lambda _g: "hedge"),
+                       "shrub": (shrubs, sc.cs_shrub, lambda _g: "shrub"),
+                       "pool": (pool, sc.cs_pool, lambda _g: pool.PREFIX)}[what]
         _set(g, kw)
         root, info = mod.build(ctx, g, name=naming.next_name(pre(g)))
     root.location = (x, y, h)

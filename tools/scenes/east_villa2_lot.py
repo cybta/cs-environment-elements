@@ -161,7 +161,7 @@ def kitchen_garden():
 def kids():
     z = "Kids"
     place(z, "GARDEN", "kids_house", 10.8, 1.6, -90)
-    place(z, "PLAYGROUND", "old_sandbox", 10.4, -3.4, 0, style="OLD")
+    place(z, "PLAYGROUND", "new_sandbox", 10.4, -3.4, 0)
     place(z, "YARD", "bench_modern", 7.9, -3.4, 90)
     tall = dict(width=0.6, height=1.5, cards=0.45, top=2.0)
     hedge_line(z, (13.1, -7.0), (14.2, 5.8), seed=17, **tall)

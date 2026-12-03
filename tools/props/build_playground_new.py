@@ -62,14 +62,14 @@ pp.save(os.path.join(pp.ASSETS, "playground", "playground_new.blend"))
 
 if "render" in sys.argv:
     at = {"PlayTowerNew": (0, 0), "SwingSetNew": (5.4, 0), "MerryGoRoundNew": (9.2, 0), "SpringRiderNew": (11.3, 0),
-          "SlideNew": (2, -7), "SeesawNew": (5, -7), "MonkeyBarsNew": (8.6, -7), "ClimbingDomeNew": (12.4, -7)}
+          "SlideNew": (2, -7), "SeesawNew": (5, -7), "MonkeyBarsNew": (8.6, -7), "ClimbingDomeNew": (12.4, -7), "SandboxNew": (16.4, -7)}
     for k, (x, y) in at.items():
         roots[k].location = (x, y, 0)
     shots = [("pg_all.png", (5.2, -22, 5.2), (5.4, -2.5, 1.0), 42), ("pg_tower.png", (-1.2, -6.4, 2.2), (-.05, -.4, 1.75), 32),
              ("pg_tower_back.png", (4.6, 5.2, 3.6), (0, 0, 1.6), 32), ("pg_ref.png", (8.4, -5.6, 1.7), (8.2, 0, .85), 30),
              ("pg_new.png", (7, -13.6, 2.6), (7.2, -7, .75), 30), ("pg_rider.png", (9.9, -2.1, 1.1), (11.2, 0, .5), 38),
              ("pg_spiral.png", (-5.2, -3.6, 2.6), (-1.2, -.3, 1.4), 32), ("pg_dome.png", (12.6, -12.2, 2.2), (12.2, -7, .6), 32),
-             ("pg_slide.png", (4.6, -4.6, 1.9), (2, -6.8, 1.0), 28), ("pg_double.png", (2.2, -5.6, 1.9), (1.4, -.6, 1.0), 38)]
+             ("pg_sandbox.png", (16.4, -11.8, 2.6), (16.4, -7, .1), 34), ("pg_slide.png", (4.6, -4.6, 1.9), (2, -6.8, 1.0), 28), ("pg_double.png", (2.2, -5.6, 1.9), (1.4, -.6, 1.0), 38)]
     pp.render(shots, ground=(-30, -30, 40, 30), samples=24, size=(1300, 750))
     for o in bpy.data.objects:
         if o.parent and o.type == "MESH":

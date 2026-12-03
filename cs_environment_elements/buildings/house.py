@@ -624,6 +624,9 @@ def _build(context, s, report, name=None, site=False):
 
     from . import lod_ui
     lod_ui.after_build(context, root)
+    if villa:
+        from . import villa_shrubs
+        villa_shrubs.grow(context, root, coll)      # the front beds' realistic shrubs (after the LODs: they carry their own)
     return plan
 
 
