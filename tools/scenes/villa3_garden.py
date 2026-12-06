@@ -80,10 +80,11 @@ def beds():
 
 
 def gravel():
+    """Farm soil since 2026-12-06 (user: like the plantations'), names kept (villa_lot_garden.SOIL)."""
     ground_patch("Beds", "gravel-kitchen-garden", [Vector(p) for p in ((8.1, 25.55), (17.2, 25.55), (17.2, 31.9), (8.1, 31.9))],
-                 "C_world_gravel", .012, rise=.03)
+                 "C_bed_soil", .012, rise=.03)
     ring = [Vector((-17.4 + 2.0 * math.cos(a), 28.2 + 2.0 * math.sin(a))) for a in (k * math.tau / 28 for k in range(28))]
-    ground_patch("Beds", "gravel-arbor", ring, "C_world_gravel", .012, rise=.03)
+    ground_patch("Beds", "gravel-arbor", ring, "C_bed_soil", .012, rise=.03)
 
 
 def arches():

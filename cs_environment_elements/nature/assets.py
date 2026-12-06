@@ -264,7 +264,9 @@ def texture_images(species):
 
 
 def leaf_image(species):
-    return _photo_image(SPRIGS[species]["file"] if species in SPRIGS else "Lebanese-Cedar.png")
+    # The cedar photo with its painted stem and twigs keyed out (tools/make_cedar_no_stems.py):
+    # the 3D branches show through instead. Lebanese-Cedar.png is the untouched original.
+    return _photo_image(SPRIGS[species]["file"] if species in SPRIGS else "Lebanese-Cedar-no-stems.png")
 
 
 # ----------------------------------------------------------------------------

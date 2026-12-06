@@ -19,6 +19,8 @@ _ARCHES = "garden/garden_arches.blend"            # tools/props/build_garden_arc
 _DOG = "garden/dog_house.blend"                    # tools/props/build_dog_house.py
 _LIGHT = "garden/garden_light.blend"              # tools/props/build_garden_light.py
 _MODERN = "garden/modern_furniture.blend"        # tools/props/build_modern_furniture.py
+_STREET = "street/old_street_props.blend"        # tools/props/build_old_props.py (sacks, drums, trash cans)
+_PALLETS = "street/old_yard_props.blend"         # tools/props/build_pallets_tyres.py (pallets, tyres)
 # Light versions (user, 2026-11-30; tools/props/build_light_props.py): the normal pieces; the originals stay as the
 # "(High Detail)" pieces, last in their lists so the pieces before keep their places in saved files
 _HOSE_LIGHT = "garden/hose_light.blend"
@@ -200,6 +202,12 @@ KINDS = [
                      name="bin-wheelie-green-high", spare=True, note="3,480 triangles (the normal one: 1,200)"),
                 Item("wheelie_bin_black_high", "Wheelie Bin, Black (High Detail)", _BIN, ["WheelieBinBlack"], mount=KEEP,
                      name="bin-wheelie-black-high", spare=True, note="3,480 triangles (the normal one: 1,200)")],
+        "OLD": [Item("trash_can_galv", "Trash Can, Galvanised", _STREET, ["TrashCanGalv"], mount=KEEP,
+                     name="bin-old-trash-can", note="0.5 m across, 0.72 m with the lid (a child: lift it off)"),
+                Item("trash_can_rusty", "Trash Can, Rusty", _STREET, ["TrashCanRusty"], mount=KEEP,
+                     name="bin-old-trash-can-rusty", note="Galvanised gone to rust; the lid is a child"),
+                Item("trash_can_open", "Trash Can, Rusty, Open", _STREET, ["TrashCanRustyOpen"], mount=KEEP,
+                     name="bin-old-trash-can-open", note="A full black bag inside, the lid leaning on it to +X / -Y")],
     }),
     ("RUBBLE", "Gravel & Rubble", "OUTLINER_OB_POINTCLOUD", {      # tools/props/build_gravel_rubble.py
         "ANY": [Item("gravel_pile_large", "Gravel Pile, Large", _RUBBLE, ["GravelPileLarge"], mount=KEEP,
@@ -212,5 +220,48 @@ KINDS = [
     ("PLANTERS", "Planters & Pots", "OUTLINER_OB_HAIR", {           # props/planter.py: built to size
         "ANY": [Item("planter", "Planter", None, name="planter", panel=_planter_panel,
                      note="7 shapes, 17 materials, any size, planted or empty")],
+    }),
+    ("SACKS", "Sacks & Barrels", "MESH_CYLINDER", {                # tools/props/build_old_props.py
+        "OLD": [Item("sack_standing", "Sack, Standing", _STREET, ["SackStanding"], mount=KEEP, name="sack-old-standing",
+                     note="Tied burlap grain sack, 0.85 m high"),
+                Item("sack_lying", "Sack, Lying", _STREET, ["SackLying"], mount=KEEP, name="sack-old-lying",
+                     note="Along Y, the tied end to +Y"),
+                Item("sack_pile", "Sack Pile", _STREET, ["SackPile"], mount=KEEP, name="sack-old-pile",
+                     note="Two standing sacks, one lying in front of them (-Y)"),
+                Item("sandbag", "Sandbag", _STREET, ["Sandbag"], mount=KEEP, name="sandbag-old",
+                     note="0.58 x 0.36 m, along X"),
+                Item("sandbag_stack", "Sandbag Stack", _STREET, ["SandbagStack"], mount=KEEP, name="sandbag-old-stack",
+                     note="Six bags stacked 3-2-1, 1.7 m along X"),
+                Item("drum_blue", "Oil Drum, Blue", _STREET, ["DrumBlue"], mount=KEEP, name="drum-old-blue",
+                     note="200 L steel drum, 0.585 m across, 0.88 m high, paint peeling to rust"),
+                Item("drum_red", "Oil Drum, Red", _STREET, ["DrumRed"], mount=KEEP, name="drum-old-red",
+                     note="200 L steel drum, 0.585 m across, 0.88 m high, paint peeling to rust"),
+                Item("drum_green", "Oil Drum, Green", _STREET, ["DrumGreen"], mount=KEEP, name="drum-old-green",
+                     note="200 L steel drum, 0.585 m across, 0.88 m high, paint peeling to rust"),
+                Item("drum_rust", "Oil Drum, Rusty", _STREET, ["DrumRust"], mount=KEEP, name="drum-old-rusty",
+                     note="All rust, dented"),
+                Item("burn_barrel", "Burn Barrel", _STREET, ["BurnBarrel"], mount=KEEP, name="drum-old-burn",
+                     note="Open, burnt-out drum with ash and charred sticks in it")],
+    }),
+    ("PALLETS", "Pallets & Tyres", "MESH_GRID", {                  # tools/props/build_pallets_tyres.py
+        "OLD": [Item("pallet", "Pallet", _PALLETS, ["Pallet"], mount=KEEP, name="pallet-old",
+                     note="1.2 x 0.8 x 0.144 m, long side along X"),
+                Item("pallet_broken", "Pallet, Broken", _PALLETS, ["PalletBroken"], mount=KEEP, name="pallet-old-broken",
+                     note="A deck board gone, one snapped and sprung up"),
+                Item("pallet_stack", "Pallet Stack", _PALLETS, ["PalletStack"], mount=KEEP, name="pallet-old-stack",
+                     note="Seven pallets, a little askew, 1 m high"),
+                Item("pallets_leaning", "Pallets, Leaning", _PALLETS, ["PalletsLeaning"], mount=KEEP,
+                     name="pallet-old-leaning", note="Two on their long edge leaning back to +Y: set the back against a wall"),
+                Item("tyre", "Tyre", _PALLETS, ["Tyre"], mount=KEEP, name="tyre-old", note="Car tyre lying flat, 0.64 m across"),
+                Item("tyre_stack", "Tyre Stack", _PALLETS, ["TyreStack"], mount=KEEP, name="tyre-old-stack",
+                     note="Four tyres, 0.76 m high"),
+                Item("tyre_buried", "Buried Tyre", _PALLETS, ["TyreBuriedBlack"], mount=KEEP, name="tyre-old-buried",
+                     note="Standing upright, the bottom third in a mound of the scene's dirt; axle along Y",
+                     variants=[(c.upper(), c, [f"TyreBuried{c}"]) for c in ("Black", "White", "Red", "Yellow", "Blue", "Green")],
+                     variant_label="Paint"),
+                Item("tyre_row_buried", "Buried Tyre Row", _PALLETS, ["TyreRowBuriedBlack"], mount=KEEP,
+                     name="tyre-old-buried-row", note="Five upright tyres in a soil strip, 3.2 m along X (a yard border)",
+                     variants=[(c.upper(), c, [f"TyreRowBuried{c}"]) for c in ("Black", "White", "Colours")],
+                     variant_label="Paint")],
     }),
 ]

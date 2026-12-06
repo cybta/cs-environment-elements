@@ -2,7 +2,8 @@
 beds), added to core/neighborhood_materials' recipes so nm.ensure() builds and reuses them like the houses' own.
 
 The builders put faces in slots by the index constants below; compact() keeps only the slots a build used.
-Textures: tools/make_greenhouse_textures.py (polycarbonate sheet, solar panel); the soil is the world's dirt, darker.
+Textures: tools/make_greenhouse_textures.py (polycarbonate sheet, solar panel); the soil is Poly Haven's farm_soil
+(tools/make_farm_soil_textures.py).
 """
 
 from ..core import neighborhood_materials as nm
@@ -81,8 +82,11 @@ def _clear_glass(name):
     return mat
 
 
-nm.RECIPES.setdefault("C_bed_soil", dict(tex="world_dirt", scale=0.5, base=(0.1, 0.07, 0.045), rough=0.95,
-                                         tint=(0.5, 0.4, 0.33)))
+# Poly Haven's farm_soil (user, 2026-12-06: "it's more natural. for everything inside of the plantations"; pictures by
+# tools/make_farm_soil_textures.py), one picture to 2 m; until then the world's dirt, darker. VERSIONS: files saved
+# with the old soil get the new one when anything ensures C_bed_soil (tools/scenes/fix_bed_soil.py does it for a folder)
+nm.RECIPES["C_bed_soil"] = dict(tex="farm_soil", scale=0.5, base=(0.16, 0.11, 0.07), rough=0.95)
+nm.VERSIONS["C_bed_soil"] = "farm_soil"
 nm.RECIPES.setdefault("C_solar_panel", dict(tex="solar_panel", base=(0.03, 0.05, 0.12), rough=0.12, matt=True))
 for _k, _f in {
     "C_leaf_green": _plain((0.09, 0.25, 0.035), 0.65),

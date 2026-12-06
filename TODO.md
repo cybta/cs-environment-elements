@@ -299,6 +299,18 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
         map), Bulge between the legs, Water + Fill, Ladder (A-frame on the -Y side), Filter Pump + hoses, Ground
         Cloth. Root pool-intex-<n> in Props / <name> (tagged roomgen_prop); LODs: wall / water / cloth every level,
         frame, ladder and pump kept whole up to LOD2, gone at LOD3 (4.88 m pool 3.1k / 2.0k / 2.0k / 0.7k tris)
+  - [x] Old-neighbourhood clutter (2026-12-05, user refs Desktop/ref/old props: sack, barrel, trash can; the barrel
+        folder was empty, so a 200 L oil drum): Props > Old > "Sacks & Barrels": Sack Standing / Lying / Pile,
+        Sandbag, Sandbag Stack, Oil Drum Blue / Red / Green / Rusty, Burn Barrel; Props > Old > Bins: Trash Can
+        Galvanised / Rusty / Rusty Open (lid = child; the open one has a bag inside, lid leaning on it). Light from the
+        start (sack 672, drum 1,008, can 1,320 + lid 684 tris), procedural 1k JPEG maps (`tools/props/old_props_tex.py`).
+        `tools/props/build_old_props.py` -> `props/assets/street/old_street_props.blend`
+  - [x] Pallets and buried tyres (2026-12-05, user: "wooden pallets and old burried tires"; no refs, standard sizes):
+        Props > Old > "Pallets & Tyres": Pallet (Euro-style, 240 tris), Pallet Broken, Pallet Stack (7), Pallets
+        Leaning (2, back to +Y), Tyre, Tyre Stack (4), Buried Tyre and Buried Tyre Row (5, 3.2 m) with a Paint choice
+        (Black / White / Red / Yellow / Blue / Green; the row: Black / White / Colours). The buried ones sit in a soil
+        mound of the scene's C_world_dirt (shared by name), faces under the ground dropped. Maps:
+        `tools/props/old_yard_tex.py`; `tools/props/build_pallets_tyres.py` -> `props/assets/street/old_yard_props.blend`
 
 ## Phase 5 — Nature additions
 

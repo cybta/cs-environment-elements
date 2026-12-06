@@ -15,6 +15,11 @@ Input geometry is a mesh made by species.py:
 The group does: one of three game LODs (picked by the "LOD" input),
 triangle-budget scaling, bark tubes with UVs, and foliage card instancing.
 
+A tree carries the group twice so its leaves get their own toggle (outliner, panel):
+the "Leaves" modifier (Bark off) adds the foliage and passes the skeleton on; the
+"TreeGen" modifier below it (Leaves off) turns the skeleton into bark and keeps the
+foliage instances it is handed. Both work out the same budget from the same skeleton.
+
 A tight triangle budget is spent on foliage first: the bark loses resolution, then its
 twigs and secondary branches, while the remaining cards get simpler and larger so the
 crown stays full.
@@ -25,7 +30,7 @@ import math
 import bpy
 
 GROUP_NAME = "TreeGen_Tree"
-VERSION = 9
+VERSION = 10
 
 BASE_LEAF_FRACTION = 0.7          # share of foliage anchors used at natural quality
 LOD_SIDES = (1.0, 0.6, 0.4)       # tube sides multiplier per LOD
@@ -149,6 +154,8 @@ def _interface(group):
             "Foliage cards for this LOD, one object per variant, each with its leaf material"
     add("Bark Material", "NodeSocketMaterial")
     add("Realize", "NodeSocketBool", False).description = "Turn foliage instances into real mesh (for baking)"
+    add("Bark", "NodeSocketBool", True).description =         "Build the bark; off passes the skeleton on to the next modifier"
+    add("Leaves", "NodeSocketBool", True).description = "Add the foliage cards"
 
 
 def _build(group):
@@ -167,8 +174,12 @@ def _build(group):
     lod_max_level = b.by_lod(lod, LOD_MAX_LEVEL, label="LOD Max Level")
 
     # ---- 2. Split skeleton from foliage anchors ----------------------------
+    # Foliage instances made by a modifier above this one are passed through untouched.
+    parts = b.node("GeometryNodeSeparateComponents", "Skeleton / Incoming Foliage")
+    b.links.new(gin["Geometry"], parts.inputs["Geometry"])
+    skeleton = parts.outputs["Mesh"]
     split = b.node("GeometryNodeSeparateGeometry", "Split Leaves / Skeleton", domain="POINT")
-    b.links.new(gin["Geometry"], split.inputs["Geometry"])
+    b.links.new(skeleton, split.inputs["Geometry"])
     b.links.new(b.named("leaf", "BOOLEAN"), split.inputs["Selection"])
     leaf_points = split.outputs["Selection"]
 
@@ -386,9 +397,19 @@ def _build(group):
     foliage = shift.outputs["Instances"]
 
     # ---- 6. Output ------------------------------------------------------------
+    # Switches are lazy: the part that is switched off is never built.
+    bark_out = b.node("GeometryNodeSwitch", "Bark On / Pass Skeleton", input_type="GEOMETRY")
+    b.links.new(gin["Bark"], bark_out.inputs["Switch"])
+    b.links.new(skeleton, bark_out.inputs["False"])
+    b.links.new(bark_material.outputs["Geometry"], bark_out.inputs["True"])
+    leaves_out = b.node("GeometryNodeSwitch", "Leaves On", input_type="GEOMETRY")
+    b.links.new(gin["Leaves"], leaves_out.inputs["Switch"])
+    b.links.new(foliage, leaves_out.inputs["True"])
+
     join = b.node("GeometryNodeJoinGeometry", "Join Tree")
-    b.links.new(foliage, join.inputs[0])
-    b.links.new(bark_material.outputs["Geometry"], join.inputs[0])
+    b.links.new(parts.outputs["Instances"], join.inputs[0])
+    b.links.new(leaves_out.outputs[0], join.inputs[0])
+    b.links.new(bark_out.outputs[0], join.inputs[0])
     realize = b.node("GeometryNodeRealizeInstances")
     b.links.new(join.outputs[0], realize.inputs["Geometry"])
     output = b.node("GeometryNodeSwitch", "Realize For Baking", input_type="GEOMETRY")
@@ -398,6 +419,12 @@ def _build(group):
     b.links.new(output.outputs[0], gout.inputs["Geometry"])
 
     _layout(group)
+
+
+def is_stale():
+    """True when the file holds the group from an older version of the add-on."""
+    group = bpy.data.node_groups.get(GROUP_NAME)
+    return group is not None and group.get("treegen_version") != VERSION
 
 
 def ensure_group():

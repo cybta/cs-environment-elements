@@ -491,6 +491,9 @@ _SPECIAL = {
 # Recipes whose texture size changed after files were made with them: ensure() brings the file's own copy to the
 # recipe's size (only these, so a scale someone set by hand in a file is left alone).
 RESCALED = ("C_limestone_blocks",)        # 2026-11-29: 1.5x smaller blocks
+# A recipe changed after files were saved with it: {name: version}. An older copy (no or another "cs_recipe") is
+# rebuilt and every object using it moved over, so opening or rebuilding in a saved file updates it.
+VERSIONS = {}
 
 
 def _sync_scale(mat, r):
@@ -505,6 +508,13 @@ def ensure(name):
     mat = bpy.data.materials.get(name)
     if mat and name in RESCALED:
         _sync_scale(mat, RECIPES[name])
+    if mat and name in VERSIONS and mat.get("cs_recipe") != VERSIONS[name] and not mat.library:
+        new = _build_textured(name + "__new", RECIPES[name])
+        mat.user_remap(new)
+        bpy.data.materials.remove(mat)
+        new.name = name
+        new["cs_recipe"] = VERSIONS[name]
+        return new
     if mat and name in PAINT_SPECS:
         from .paint import VERSION, peel_material
         if mat.get("paint_version") != VERSION:      # an older peeling-paint setup: rebuild in place
@@ -516,7 +526,10 @@ def ensure(name):
                     _relink(node.image)
         return mat
     if name in RECIPES:
-        return _build_textured(name, RECIPES[name])
+        mat = _build_textured(name, RECIPES[name])
+        if name in VERSIONS:
+            mat["cs_recipe"] = VERSIONS[name]
+        return mat
     if name in PAINT_SPECS:
         from .paint import peel_material
         return peel_material(name, PAINT_SPECS[name])

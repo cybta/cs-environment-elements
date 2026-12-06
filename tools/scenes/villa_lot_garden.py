@@ -55,9 +55,15 @@ def blob(cx, cy, rx, ry, k=10, wob=0.15):
             for t in (i * math.tau / k for i in range(k))]
 
 
+# Patches that are farm soil, not gravel (user, 2026-12-06: the kitchen gardens and the arbors' circles, like the
+# plantations' soil, props/plantation_mats.py); the names stay "gravel-<name>" (the game and the tools know them so).
+SOIL = ("kitchen-garden", "arbor")
+
+
 def gravel(rings):
     for name, ring in rings:
-        ground_patch("Beds", "gravel-" + name, [Vector(p) for p in ring], "C_world_gravel", .012, rise=.03)
+        mat = "C_bed_soil" if name in SOIL else "C_world_gravel"
+        ground_patch("Beds", "gravel-" + name, [Vector(p) for p in ring], mat, .012, rise=.03)
 
 
 def disk(cx, cy, r, k=28):

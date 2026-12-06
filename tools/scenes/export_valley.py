@@ -31,9 +31,11 @@ SIDES = {
     "west": ("West Side (old neighborhood)", ["houses"], "West Side Road and env.blend"),
 }
 TEX = os.path.join(GAME, "textures")
-# Villas whose yard trees ship with them (user, 2026-12-02: first Villa 2, then all six).
-# CS_TREES_FOR="villa-a,villa-b" overrides.
-TREES_WITH = set(os.environ.get("CS_TREES_FOR", "villa-gable-2,villa-gable-2-001,villa-mediterranean-1,villa-mediterranean-2,villa-modern-1,villa-modern-2").split(","))
+# Buildings whose yard trees ship with them (user, 2026-12-02: first Villa 2, then all six villas; 2026-12-06: the east
+# houses too, "4 trees of each ... repeated in all houses and Villas Lots"). CS_TREES_FOR="a,b" overrides.
+TREES_WITH = set(os.environ.get("CS_TREES_FOR", ",".join(
+    ["villa-gable-2", "villa-gable-2-001", "villa-mediterranean-1", "villa-mediterranean-2", "villa-modern-1",
+     "villa-modern-2"] + ["east-house-%d" % n for n in range(7, 18)])).split(","))
 
 
 def hashes():

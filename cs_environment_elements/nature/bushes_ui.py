@@ -7,8 +7,10 @@ type's settings:
                   with one selected, its settings here change it at once, as in the Tree Generator
   Grass Cards     the cheapest grass: 1-4 crossed cards a clump, one clump or a patch of them (nature/grass_cards.py)
   Flowers         tulips, hibiscus, petunias: one plant or a bed, with LODs (nature/flowers.py)
+  Meadow          Poly Haven's scanned grass tufts, meadow shrubs and moss: one or a patch (nature/meadow.py)
 
-Grass, fern, grass cards: Generate = a new one at the 3D cursor (grass-<n>, fern-<n>, grass-cards-<n>); Rebuild
+Grass, fern, grass cards, meadow: Generate = a new one at the 3D cursor (grass-<n>, fern-<n>, grass-cards-<n>,
+meadow-<n>); Rebuild
 Selected = the selected one again with the panel's settings, where it stands; Load Settings = its settings back into
 the panel. Space plays the sway.
 Flowering bush: Generate = bush-flowering-<n> at the 3D cursor.
@@ -24,8 +26,9 @@ from bpy.types import Operator, Panel, PropertyGroup
 from ..core import ui as cs_ui
 from . import grass
 
-NAMES = {"GRASS": "grass", "FERN": "fern", "CARDS": "grass-cards"}
-LABELS = {"GRASS": "Grass", "FERN": "Fern", "FLOWERING": "Flowering Bush", "CARDS": "Grass Cards"}
+NAMES = {"GRASS": "grass", "FERN": "fern", "CARDS": "grass-cards", "MEADOW": "meadow"}
+LABELS = {"GRASS": "Grass", "FERN": "Fern", "FLOWERING": "Flowering Bush", "CARDS": "Grass Cards",
+          "MEADOW": "Meadow"}
 
 
 class BUSHES_Settings(PropertyGroup):
@@ -36,7 +39,8 @@ class BUSHES_Settings(PropertyGroup):
         ("CARDS", "Grass Cards", "The cheapest grass: crossed cards with a picture of a clump, 2 triangles a card"),
         ("HEDGE", "Hedge", "A clipped hedge built to size: a leafy box with sprigs sticking out"),
         ("SHRUB", "Shrub", "A realistic leafy shrub or a slim cypress, in leaf cards with LODs"),
-        ("FLOWERS", "Flowers", "Tulips, hibiscus and petunias: one plant or a bed, with LODs")])
+        ("FLOWERS", "Flowers", "Tulips, hibiscus and petunias: one plant or a bed, with LODs"),
+        ("MEADOW", "Meadow", "Scanned grass tufts, meadow shrubs and moss (Poly Haven, CC0): one or a patch")])
     seed: IntProperty(name="Seed", default=1, min=1, description="Which way each blade or frond points")
     # grass
     height: FloatProperty(name="Height (m)", default=0.34, min=0.08, max=0.9, step=2, precision=2,
@@ -75,7 +79,29 @@ class BUSHES_Settings(PropertyGroup):
                           description="1 = one clump; more = a patch scattered over the radius, all one mesh")
     cc_radius: FloatProperty(name="Radius (m)", default=0.6, min=0.05, max=20.0, step=10, precision=2,
                              description="The patch's radius")
-    # wind (grass, fern, grass cards)
+    # meadow (nature/meadow.py)
+    mp_plant: EnumProperty(name="Plant", default="GRASS", items=[
+        ("GRASS", "Grass", "A tuft of real grass blades, 12-40 cm"),
+        ("SHRUB", "Shrub", "A slim meadow plant with paired leaves and seed spikes, 25-40 cm"),
+        ("MOSS", "Moss", "A patch of moss: tiny strands scattered thickly over the radius")])
+    mp_variant: EnumProperty(name="Variant", default="MIX", items=[
+        ("MIX", "Mixed", "Each one picked at random"),
+        ("A", "A", "Grass: the smallest tuft (12 cm). Shrub: the tallest (40 cm)"),
+        ("B", "B", ""), ("C", "C", ""), ("D", "D", ""),
+        ("E", "E", "Grass: the biggest tuft (40 cm). Shrub: there are 4, so its D")])
+    mp_detail: EnumProperty(name="Detail", default="LIGHT", items=[
+        ("LIGHT", "Light", "Game-ready: grass decimated to 30 %, the shrub's and moss's lighter LODs"),
+        ("HIGH", "High Detail", "Poly Haven's full meshes, kept just in case")])
+    mp_size: FloatProperty(name="Size", default=1.0, min=0.3, max=3.0, step=5, precision=2,
+                           description="Scale of every piece (1 = Poly Haven's real size)")
+    mp_count: IntProperty(name="Clumps", default=1, min=1, max=500,
+                          description="1 = one plant; more = a patch scattered over the radius, all one mesh")
+    mp_strands: IntProperty(name="Strands", default=2000, min=10, max=40000,
+                            description="Moss strands over the radius, 2-8 triangles each (light); about 10,000 a "
+                                        "square metre makes a thick carpet")
+    mp_radius: FloatProperty(name="Radius (m)", default=0.25, min=0.03, max=20.0, step=5, precision=2,
+                             description="The patch's radius")
+    # wind (grass, fern, grass cards, meadow)
     animate: BoolProperty(name="Wind Animation", default=True,
                           description="Shape keys + a looping action: the blades / fronds sway on their own, gusts "
                                       "lean them all (+X); exported as glTF morph targets")
@@ -107,7 +133,7 @@ def kind_of(ob):
     k = ob.get(grass.TAG)
     if k in grass.KINDS:
         return "GRASS"
-    if k in ("FERN", "CARDS"):
+    if k in ("FERN", "CARDS", "MEADOW"):
         return k
     from . import core
     from .species import SPECIES
@@ -123,6 +149,9 @@ def _module(kind):
     if kind == "CARDS":
         from . import grass_cards
         return grass_cards
+    if kind == "MEADOW":
+        from . import meadow
+        return meadow
     return grass
 
 
@@ -170,7 +199,7 @@ class BUSHES_OT_generate(Operator):
 class BUSHES_OT_rebuild(Operator):
     bl_idname = "bushes_gen.rebuild"
     bl_label = "Rebuild Selected"
-    bl_description = "Rebuild the selected grass, fern or grass cards with the settings shown, where it stands"
+    bl_description = "Rebuild the selected grass, fern, grass cards or meadow with the settings shown, where it stands"
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -187,7 +216,7 @@ class BUSHES_OT_rebuild(Operator):
 class BUSHES_OT_load(Operator):
     bl_idname = "bushes_gen.load"
     bl_label = "Load Settings"
-    bl_description = "Put the selected grass, fern or grass cards' settings back in the panel"
+    bl_description = "Put the selected grass, fern, grass cards or meadow's settings back in the panel"
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -251,7 +280,10 @@ class BUSHES_PT_panel(Panel):
             self.draw_selected_bush(layout, sel)
         else:
             c = layout.column(align=True)
-            if g.kind == "GRASS":
+            if g.kind == "MEADOW":
+                from . import meadow
+                meadow.draw(c, g)
+            elif g.kind == "GRASS":
                 c.prop(g, "height")
                 c.prop(g, "blades")
                 c.prop(g, "lean")
@@ -281,8 +313,17 @@ class BUSHES_PT_panel(Panel):
                 c.prop(g, "fb_density")
                 c.prop(g, "fb_leaf_scale")
                 c.prop(g, "fb_flowers")
-            c.prop(g, "seed")
-            if g.kind != "FLOWERING":
+            if g.kind != "MEADOW":            # meadow.draw puts it under its count
+                c.prop(g, "seed")
+            if g.kind == "MEADOW":
+                from . import meadow
+                if g.mp_plant != "MOSS":
+                    _draw_wind(layout, g)
+                tris, _n = meadow.estimate(g)
+                sway = g.animate and g.mp_plant != "MOSS"
+                keys = min(meadow.GROUPS, g.mp_count if g.mp_count > 1 else meadow.GROUPS) + 1
+                text = f"about {tris:,} triangles" + (f", {keys} shape keys (Space plays)" if sway else "")
+            elif g.kind != "FLOWERING":
                 _draw_wind(layout, g)
                 tris = {"GRASS": g.blades * 2, "FERN": g.fern_fronds * 16,
                         "CARDS": g.cc_cards * 2 * g.cc_count}[g.kind]

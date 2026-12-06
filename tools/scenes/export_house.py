@@ -96,9 +96,12 @@ def tree_placements():
     trees = []
     for t in sorted([o for o in scene.objects if o.parent is None and o.name.startswith("tree-") and o.type == "MESH"
                      and o.get("treegen")], key=lambda o: o.name):
-        height = t.dimensions.z
-        variant, scale, yaw = tree_library.pick(lib, t.treegen.species, height, "%s/%s" % (root.name, t.name))
-        m = t.matrix_world @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(scale, 4)
+        if t.get("tree_lib") in lib:          # already a copy of a shared variant in Blender (east_trees_shared.py)
+            variant, m = t["tree_lib"], t.matrix_world
+        else:
+            height = t.dimensions.z
+            variant, scale, yaw = tree_library.pick(lib, t.treegen.species, height, "%s/%s" % (root.name, t.name))
+            m = t.matrix_world @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(scale, 4)
         g = C @ m @ C.inverted()
         trees.append({"name": t.name, "variant": variant,
                       "basis": [round(g[r][c], 6) for c in range(3) for r in range(3)],

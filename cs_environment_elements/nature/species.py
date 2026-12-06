@@ -28,6 +28,7 @@ def start_values(species, hero):
     """The species' starting sizes; a hero tree of a species with "hero_size" gets those."""
     spec = SPECIES[species]
     vals = {k: spec[k] for k in START_KEYS}
+    vals["lean_dir"] = spec.get("lean_dir", 0.0)
     if hero:
         vals.update(spec.get("hero_size", {}))
     return vals
@@ -40,9 +41,8 @@ SPECIES = {
     "CEDAR": dict(
         label="Lebanese Cedar",
         description="Thick trunk, wide flat limbs, layered cloud-shaped foliage pads",
-        height=12.0, bole=2.5, canopy=17.0, trunk_radius=1.3,
-        hero_size=dict(height=22.0, bole=3.5, canopy=28.0, trunk_radius=2.6),
-        twist=math.radians(70.0), lean=math.radians(4.0),
+        height=30.0, bole=4.5, canopy=38.0, trunk_radius=3.5,
+        twist=math.radians(300.0), lean=math.radians(20.0), lean_dir=math.radians(105.0),
         sides=12, segment=0.03, bark_v=0.8, bark_u=5),
     "PINE": dict(
         label="Pine",

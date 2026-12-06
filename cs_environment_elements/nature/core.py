@@ -9,6 +9,7 @@ from ..core import naming
 from . import assets, impostor, nodes, species
 
 MODIFIER = "TreeGen"
+LEAVES_MODIFIER = "Leaves"      # first in the stack, so its eye in the outliner shows / hides the leaves
 LOD_COUNT = 3
 STRUCTURE_PROPS = ("height", "bole", "canopy", "trunk_radius", "density", "seed",
                    "strands", "fluting", "root_length", "twist", "lean", "lean_dir",
@@ -41,17 +42,55 @@ def _params(settings):
     return {name: getattr(settings, name) for name in STRUCTURE_PROPS}
 
 
+def _nodes_modifier(obj, name, group):
+    mod = obj.modifiers.get(name)
+    if mod is None:
+        mod = obj.modifiers.new(name, "NODES")
+    if mod.node_group != group:
+        mod.node_group = group
+    return mod
+
+
+def _leaves_first(obj, leaves, bark):
+    """The Leaves modifier must run before the TreeGen one, which builds the bark."""
+    mods = list(obj.modifiers)
+    if mods.index(leaves) > mods.index(bark):
+        obj.modifiers.move(mods.index(leaves), mods.index(bark))
+
+
+@contextmanager
+def leaves_shown(obj):
+    """Measuring and exporting always need the leaves, even when hidden in the viewport."""
+    mod = obj.modifiers.get(LEAVES_MODIFIER)
+    hidden = mod is not None and not mod.show_viewport
+    if hidden:
+        mod.show_viewport = True
+    try:
+        yield
+    finally:
+        if hidden:
+            mod.show_viewport = False
+
+
+def sync_all(skip=None):
+    """Re-push every local tree's settings, e.g. after the node group was rebuilt."""
+    for obj in bpy.data.objects:
+        if obj is not skip and obj.library is None and is_tree(obj):
+            sync_modifier(obj)
+
+
 def sync_modifier(obj, lod=None, realize=False, trim=None, leaf_trim=None):
-    """Push the tree's settings into its Geometry Nodes modifier.
+    """Push the tree's settings into its two Geometry Nodes modifiers.
     lod=None shows the LOD picked in the panel's Preview."""
     s = obj.treegen
     spec = species.SPECIES[s.species]
+    rebuilt = nodes.is_stale()
     group = nodes.ensure_group()
-    mod = obj.modifiers.get(MODIFIER)
-    if mod is None:
-        mod = obj.modifiers.new(MODIFIER, "NODES")
-    if mod.node_group != group:
-        mod.node_group = group
+    if rebuilt:                     # older trees in the file: new sockets, and the Leaves modifier
+        sync_all(skip=obj)
+    leaves = _nodes_modifier(obj, LEAVES_MODIFIER, group)
+    mod = _nodes_modifier(obj, MODIFIER, group)
+    _leaves_first(obj, leaves, mod)
     cards = assets.card_collections(assets.foliage_key(s.species, s.canopy, s.leaf_scale))
     values = {
         "LOD": int(s.preview_lod) if lod is None else lod,
@@ -68,11 +107,12 @@ def sync_modifier(obj, lod=None, realize=False, trim=None, leaf_trim=None):
         "Card LOD 1": cards[1],
         "Card LOD 2": cards[2],
         "Bark Material": assets.bark_material(s.species),
-        "Realize": realize,
     }
     ids = nodes.socket_ids(group)
-    for name, value in values.items():
-        mod[ids[name]] = value
+    for target, own in ((leaves, {"Bark": False, "Leaves": True, "Realize": False}),
+                        (mod, {"Bark": True, "Leaves": False, "Realize": realize})):
+        for name, value in list(values.items()) + list(own.items()):
+            target[ids[name]] = value
     obj.update_tag()
 
 
@@ -126,6 +166,12 @@ def solve_budget(obj, context):
     """Measure the real LOD 0 triangle count and correct the node group's estimate until it
     sits inside the tree's Min..Max budget, then count LOD 1 and 2. The bark takes the
     correction; foliage is only cut when the bark is at its minimum and still over."""
+    sync_modifier(obj)              # makes sure both modifiers exist before leaves_shown looks
+    with leaves_shown(obj):
+        _solve_budget(obj, context)
+
+
+def _solve_budget(obj, context):
     s = obj.treegen
     low, high = s.tri_min, max(s.tri_max, s.tri_min)
     depsgraph = context.evaluated_depsgraph_get()
@@ -203,19 +249,26 @@ def lod_meshes(obj, context, base_name):
     depsgraph = context.evaluated_depsgraph_get()
     meshes = []
     try:
-        for lod in range(LOD_COUNT):
-            sync_modifier(obj, lod=lod, realize=True)
-            depsgraph.update()
-            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)
-            mesh.name = "%s_LOD%d" % (base_name, lod)
-            for name in SKELETON_ATTRIBUTES:
-                attribute = mesh.attributes.get(name)
-                if attribute is not None:
-                    mesh.attributes.remove(attribute)
-            _drop_empty_material_slots(mesh)
-            meshes.append(mesh)
+        with leaves_shown(obj):
+            meshes += _lod_meshes(obj, depsgraph, base_name)
     finally:
         sync_modifier(obj)
+    return meshes
+
+
+def _lod_meshes(obj, depsgraph, base_name):
+    meshes = []
+    for lod in range(LOD_COUNT):
+        sync_modifier(obj, lod=lod, realize=True)
+        depsgraph.update()
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)
+        mesh.name = "%s_LOD%d" % (base_name, lod)
+        for name in SKELETON_ATTRIBUTES:
+            attribute = mesh.attributes.get(name)
+            if attribute is not None:
+                mesh.attributes.remove(attribute)
+        _drop_empty_material_slots(mesh)
+        meshes.append(mesh)
     return meshes
 
 

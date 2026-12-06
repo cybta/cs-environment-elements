@@ -1,0 +1,212 @@
+{
+ "meadow_grass_a": {
+  "height": 0.154,
+  "tris": 214,
+  "width": 0.1198
+ },
+ "meadow_grass_a_hd": {
+  "height": 0.1541,
+  "tris": 714,
+  "width": 0.1198
+ },
+ "meadow_grass_b": {
+  "height": 0.1755,
+  "tris": 528,
+  "width": 0.1993
+ },
+ "meadow_grass_b_hd": {
+  "height": 0.1755,
+  "tris": 1760,
+  "width": 0.1993
+ },
+ "meadow_grass_c": {
+  "height": 0.2254,
+  "tris": 364,
+  "width": 0.2599
+ },
+ "meadow_grass_c_hd": {
+  "height": 0.2262,
+  "tris": 1215,
+  "width": 0.2617
+ },
+ "meadow_grass_d": {
+  "height": 0.2553,
+  "tris": 746,
+  "width": 0.3622
+ },
+ "meadow_grass_d_hd": {
+  "height": 0.2552,
+  "tris": 2489,
+  "width": 0.3619
+ },
+ "meadow_grass_e": {
+  "height": 0.3998,
+  "tris": 499,
+  "width": 0.434
+ },
+ "meadow_grass_e_hd": {
+  "height": 0.3998,
+  "tris": 1664,
+  "width": 0.4332
+ },
+ "meadow_moss_a": {
+  "height": 0.026,
+  "tris": 6,
+  "width": 0.0156
+ },
+ "meadow_moss_a_hd": {
+  "height": 0.026,
+  "tris": 24,
+  "width": 0.0159
+ },
+ "meadow_moss_b": {
+  "height": 0.0148,
+  "tris": 4,
+  "width": 0.0095
+ },
+ "meadow_moss_b_hd": {
+  "height": 0.0148,
+  "tris": 16,
+  "width": 0.0095
+ },
+ "meadow_moss_c": {
+  "height": 0.0277,
+  "tris": 6,
+  "width": 0.0182
+ },
+ "meadow_moss_c_hd": {
+  "height": 0.0277,
+  "tris": 24,
+  "width": 0.0182
+ },
+ "meadow_moss_d": {
+  "height": 0.0233,
+  "tris": 4,
+  "width": 0.0156
+ },
+ "meadow_moss_d_hd": {
+  "height": 0.0233,
+  "tris": 16,
+  "width": 0.0156
+ },
+ "meadow_moss_e": {
+  "height": 0.0216,
+  "tris": 4,
+  "width": 0.0127
+ },
+ "meadow_moss_e_hd": {
+  "height": 0.0216,
+  "tris": 20,
+  "width": 0.0127
+ },
+ "meadow_moss_f": {
+  "height": 0.0301,
+  "tris": 4,
+  "width": 0.013
+ },
+ "meadow_moss_f_hd": {
+  "height": 0.0301,
+  "tris": 20,
+  "width": 0.013
+ },
+ "meadow_moss_g": {
+  "height": 0.0216,
+  "tris": 4,
+  "width": 0.0129
+ },
+ "meadow_moss_g_hd": {
+  "height": 0.0216,
+  "tris": 16,
+  "width": 0.0129
+ },
+ "meadow_moss_h": {
+  "height": 0.0176,
+  "tris": 4,
+  "width": 0.0107
+ },
+ "meadow_moss_h_hd": {
+  "height": 0.0176,
+  "tris": 6,
+  "width": 0.0107
+ },
+ "meadow_moss_i": {
+  "height": 0.0147,
+  "tris": 4,
+  "width": 0.0165
+ },
+ "meadow_moss_i_hd": {
+  "height": 0.0147,
+  "tris": 6,
+  "width": 0.0165
+ },
+ "meadow_moss_j": {
+  "height": 0.0067,
+  "tris": 2,
+  "width": 0.0188
+ },
+ "meadow_moss_j_hd": {
+  "height": 0.0069,
+  "tris": 8,
+  "width": 0.0188
+ },
+ "meadow_moss_k": {
+  "height": 0.0332,
+  "tris": 8,
+  "width": 0.0214
+ },
+ "meadow_moss_k_hd": {
+  "height": 0.0332,
+  "tris": 24,
+  "width": 0.0214
+ },
+ "meadow_moss_l": {
+  "height": 0.036,
+  "tris": 8,
+  "width": 0.0177
+ },
+ "meadow_moss_l_hd": {
+  "height": 0.0368,
+  "tris": 24,
+  "width": 0.0177
+ },
+ "meadow_shrub_a": {
+  "height": 0.401,
+  "tris": 1741,
+  "width": 0.2006
+ },
+ "meadow_shrub_a_hd": {
+  "height": 0.401,
+  "tris": 2385,
+  "width": 0.2006
+ },
+ "meadow_shrub_b": {
+  "height": 0.3517,
+  "tris": 1471,
+  "width": 0.1843
+ },
+ "meadow_shrub_b_hd": {
+  "height": 0.3517,
+  "tris": 2134,
+  "width": 0.1843
+ },
+ "meadow_shrub_c": {
+  "height": 0.3036,
+  "tris": 1349,
+  "width": 0.1132
+ },
+ "meadow_shrub_c_hd": {
+  "height": 0.3036,
+  "tris": 1790,
+  "width": 0.1132
+ },
+ "meadow_shrub_d": {
+  "height": 0.2546,
+  "tris": 1219,
+  "width": 0.1128
+ },
+ "meadow_shrub_d_hd": {
+  "height": 0.2546,
+  "tris": 1978,
+  "width": 0.1128
+ }
+}

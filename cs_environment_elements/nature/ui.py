@@ -4,6 +4,7 @@ import os
 import random
 
 import bpy
+from bpy.app.handlers import persistent
 
 from ..core import ui as cs_ui
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty,
@@ -95,10 +96,10 @@ class TreeGenSettings(bpy.types.PropertyGroup):
         default=SPECIES["CEDAR"]["bole"], min=0.0, soft_max=15.0, unit="LENGTH", update=_on_structure)
     canopy: FloatProperty(
         name="Canopy Diameter", description="Maximum horizontal spread of the crown",
-        default=SPECIES["CEDAR"]["canopy"], min=0.2, soft_max=40.0, unit="LENGTH", update=_on_structure)
+        default=SPECIES["CEDAR"]["canopy"], min=0.2, soft_max=50.0, unit="LENGTH", update=_on_structure)
     trunk_radius: FloatProperty(
         name="Trunk Base Radius", description="Radius of the trunk at ground level",
-        default=SPECIES["CEDAR"]["trunk_radius"], min=0.02, soft_max=3.0, unit="LENGTH",
+        default=SPECIES["CEDAR"]["trunk_radius"], min=0.02, soft_max=5.0, unit="LENGTH",
         update=_on_structure)
     density: FloatProperty(
         name="Branch Density", description="Multiplier on the number of branches",
@@ -132,7 +133,8 @@ class TreeGenSettings(bpy.types.PropertyGroup):
         default=SPECIES["CEDAR"]["lean"], min=0.0, max=1.0472, subtype="ANGLE", update=_on_structure)
     lean_dir: FloatProperty(
         name="Lean Direction", description="Compass direction the tree leans towards",
-        default=0.0, soft_min=-3.14159, soft_max=3.14159, subtype="ANGLE", update=_on_structure)
+        default=SPECIES["CEDAR"]["lean_dir"], soft_min=-3.14159, soft_max=3.14159, subtype="ANGLE",
+        update=_on_structure)
     gnarl: FloatProperty(
         name="Gnarl", description="How much the trunk, strands, limbs and roots wander",
         default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_on_structure)
@@ -391,6 +393,9 @@ class TREEGEN_PT_panel(bpy.types.Panel):
         box.label(text="Game LODs")
         row = box.row()
         row.prop(settings, "preview_lod", expand=True)
+        leaves = tree.modifiers.get(core.LEAVES_MODIFIER) if tree is not None else None
+        if leaves is not None:
+            box.prop(leaves, "show_viewport", text="Show Leaves")
         col = box.column(align=True)
         col.label(text="LOD 0 Triangle Budget")
         col.prop(settings, "tri_min")
@@ -424,14 +429,25 @@ CLASSES = (TreeGenSettings, TREEGEN_OT_generate, TREEGEN_OT_random_seed, TREEGEN
            TREEGEN_OT_bake, TREEGEN_PT_panel)
 
 
+@persistent
+def _upgrade_trees(_):
+    """Trees saved before the Leaves toggle existed get it when their file is opened."""
+    if any(core.is_tree(obj) and obj.library is None and core.LEAVES_MODIFIER not in obj.modifiers
+           for obj in bpy.data.objects):
+        core.sync_all()
+
+
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.treegen = PointerProperty(type=TreeGenSettings)
     bpy.types.Object.treegen = PointerProperty(type=TreeGenSettings)
+    bpy.app.handlers.load_post.append(_upgrade_trees)
 
 
 def unregister():
+    if _upgrade_trees in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_upgrade_trees)
     del bpy.types.Object.treegen
     del bpy.types.Scene.treegen
     for cls in reversed(CLASSES):

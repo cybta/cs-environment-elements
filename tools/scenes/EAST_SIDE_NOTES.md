@@ -567,3 +567,33 @@ to road-curve-main's first point; `export_valley.py bridge` ships it (`export_br
 "River bridge".
 Later the same day the bridge was lengthened to 122.8 m, ending on the flat main road at Blender (-92.0, -17.209); the
 road-main-raster ramp west of it was cut away (`bridge_road_ends.py -- east`, backup in East Side/backups).
+
+## Houses 12 / 16 wood stores grounded (2026-12-06)
+`woodshed-new-1` in east-house-12 (z 1.089) and east-house-16 (z -0.95; its `crate-old-1` 0.026) had been moved by hand after the
+`_before_logs` backups: z back to 0.02 (kit.GROUND), x / y kept; backups `backups/east-house-N_before_ground_2026-12-06.blend`; both
+re-exported (`export_valley.py east east-house-12 east-house-16`). House 13's yard was right in Blender: the game's terrain under its
+back was not level (fixed in the game: `tools/terrain/valley_east_lots_level.gd`).
+
+## Villa 5 entrance paved (2026-12-06)
+villa-mediterranean-2 (Villa 5) had `gravel-drive` (C_world_gravel, stone kerb) inside its fence and nothing in the fence door's
+cut, so the game showed the terrain's asphalt paint in both 1.2 m sidewalk cuts. `east_villa_med2_entrance.py` replaces it with
+`entrance-driveway` (C_path, the gravel's footprint out to the asphalt) and `entrance-walk` (C_sidewalk, door cut to path-slabs-1),
+like the other villas' Driveway / FrontPath (backup `backups/villa-mediterranean-2_before_entrance_2026-12-06.blend`; re-exported).
+Villa 1 (mediterranean-1) is left for later (user: "another story"): its lot has no paving inside the fence at all, and its
+fence door opens onto lawn 1-2 m beside the sidewalk's end (see the game's TODO.md).
+The villas' hidden yard gravel and mailbox numbers were game-side (terrain level, fence LOD distances): see the knowledge pack.
+
+## Yards round 2 (2026-12-06)
+`east_yard_fixes_2026_12_06.py -- <East Side>/houses <East Side>/Villas` (backups `backups/<name>_before_yard_2026-12-06.blend`):
+every `gravel-kitchen-garden`'s gravel slot -> C_bed_soil (farm_soil; user: the kitchen gardens "still have the old texture");
+houses 12 / 13: path-slabs-7 15 -> 11 slabs (cut at the gravel's kerb), shrub-6 moved clear of every slab and the gravel,
+woodshed-new-1 0.25 m from the back hedge (13 turned to rot 0 first). Re-exported: houses 7-17, villa-gable-2(-001), villa-modern-1/2.
+Then (user, picture of villa 2's arbor) every `gravel-arbor` (villas 2, 3, 4, 6) -> C_bed_soil the same way (re-exported), and the
+generators build both patches as soil: villa_lot_garden.SOIL = ("kitchen-garden", "arbor"), villa2_garden / villa3_garden.gravel().
+
+## Shared trees in Blender + the houses' trees in the game (2026-12-06)
+User: "4 trees of each (maple, oak and pine) getting repeated in all houses and Villas Lots make sure it is like this in Blender and we
+import the trees in Godot". `east_trees_shared.py -- <East Side>/houses <East Side>/Villas` (backups `backups/<name>_before_shared_trees_2026-12-06.blend`):
+every treegen tree is replaced by a copy of its tree_library variant (pick as the export: same key, scale, turn), tagged `tree_lib`; the
+variants' own source trees are kept and tagged. `export_house.py` ships a tagged tree with its own matrix; `export_valley.TREES_WITH`
+now also has east-house-7..17. A new tree: give it treegen (species) and leave it untagged (export picks), or rerun east_trees_shared.py.
