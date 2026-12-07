@@ -17,6 +17,10 @@ _PERGOLAS = "garden/pergolas.blend"              # tools/props/build_pergolas.py
 _KIDS = "garden/kids_house.blend"                 # tools/props/build_kids_house.py
 _ARCHES = "garden/garden_arches.blend"            # tools/props/build_garden_arches.py
 _DOG = "garden/dog_house.blend"                    # tools/props/build_dog_house.py
+_OUTHOUSE = "garden/outhouse.blend"                # tools/props/build_outhouse.py
+_DOG_OLD = "garden/dog_house_old.blend"            # tools/props/build_dog_house_old.py
+_CAMPFIRE = "garden/campfire.blend"                 # tools/props/build_campfire.py
+_GARAGE_OLD = "garden/garage_old.blend"             # tools/props/build_garage_old.py
 _LIGHT = "garden/garden_light.blend"              # tools/props/build_garden_light.py
 _MODERN = "garden/modern_furniture.blend"        # tools/props/build_modern_furniture.py
 _STREET = "street/old_street_props.blend"        # tools/props/build_old_props.py (sacks, drums, trash cans)
@@ -51,6 +55,11 @@ def _planter_panel(layout, context):
 def _bed_panel(layout, context):
     from ..nature import flower_bed
     flower_bed.draw(layout, context)
+
+
+def _mailbox_panel(layout, context):
+    from . import mailbox
+    mailbox.draw(layout, context)
 
 
 def _plantation(fn):
@@ -147,7 +156,32 @@ KINDS = [
                      note="1.5 m wide, 2 m high, front to -Y"),
                 Item("planting_bed", "Planting Bed / Gravel", None, name="flowers-bed", panel=_bed_panel,
                      note="Built to size or inside a drawn curve: edging, soil with flowers, or gravel")],
-        "OLD": [_HOSE_HIGH],
+        "OLD": [_HOSE_HIGH,
+                Item("outhouse", "Outdoor Toilet", _OUTHOUSE, ["OuthouseRed"], mount=KEEP, name="outhouse-old",
+                     note="1.06 x 1.1 m, 2.3 m high, door to the front (-Y); the door opens about local Z (minus)",
+                     variants=[("RED", "Red Stain", ["OuthouseRed"]), ("WEATHERED", "Weathered", ["OuthouseOld"])],
+                     variant_label="Wood"),
+                Item("garage_old", "Old Garage", _GARAGE_OLD, ["GarageOld"], mount=KEEP, name="garage-old",
+                     note="Plank garage, 3 x 4 m, ridge 2.9 m, double doors to the front (-Y), shut: one light "
+                          "mesh, nothing inside (Old Garage (Opens) has doors that open and the junk)",
+                     variants=[("WEATHERED", "Weathered", ["GarageOld"]), ("RED", "Red Stain", ["GarageRed"]),
+                               ("GREEN", "Green & Cream", ["GarageGreen"])], variant_label="Wood"),
+                Item("garage_old_open", "Old Garage (Opens)", _GARAGE_OLD, ["GarageOldOpen"], mount=KEEP,
+                     name="garage-old-open",
+                     note="The Old Garage with tools and junk inside; the left leaf opens about local Z (minus), "
+                          "the right about Z (plus)",
+                     variants=[("WEATHERED", "Weathered", ["GarageOldOpen"]), ("RED", "Red Stain", ["GarageRedOpen"]),
+                               ("GREEN", "Green & Cream", ["GarageGreenOpen"])], variant_label="Wood"),
+                Item("dog_house_old", "Dog House", _DOG_OLD, ["DogHouseOld"], name="dog-house-old",
+                     note="Old fence planks, 0.88 x 1.0 m, 1.05 m high, door to the front (-Y)"),
+                Item("campfire", "Campfire", _CAMPFIRE, ["Campfire"], name="campfire-old",
+                     note="Stone ring 1 m across, ash, half-burnt logs; spare logs beside it to +X",
+                     variants=[("RING", "Stone Ring", ["Campfire"]),
+                               ("TRIPOD", "Cooking Tripod", ["CampfireTripod"])], variant_label="Style"),
+                Item("stump_seat", "Stump Seat", _CAMPFIRE, ["StumpSeat"], name="stump-seat-old",
+                     note="A sawn tree round, 0.36 m across, 0.42 m high"),
+                Item("log_bench", "Log Bench", _CAMPFIRE, ["LogBench"], name="log-bench-old",
+                     note="A half log on two rounds, 1.3 m along X, seat 0.44 m")],
     }),
     ("PLANTATION", "Plantation", "OUTLINER_OB_FORCE_FIELD", {     # props/plantation.py: built to size
         "ANY": [Item("greenhouse_gable", "Greenhouse", None, name="greenhouse-gable",
@@ -263,5 +297,9 @@ KINDS = [
                      name="tyre-old-buried-row", note="Five upright tyres in a soil strip, 3.2 m along X (a yard border)",
                      variants=[(c.upper(), c, [f"TyreRowBuried{c}"]) for c in ("Black", "White", "Colours")],
                      variant_label="Paint")],
+    }),
+    ("MAILBOX", "Mailboxes", "PACKAGE", {                           # props/mailbox.py: the lot number put on
+        "OLD": [Item("mailbox_old", "Mailbox with Lot Number", None, name="mailbox-old", panel=_mailbox_panel,
+                     note="3 styles after the user's photos; the number as stickers on both sides and the door")],
     }),
 ]

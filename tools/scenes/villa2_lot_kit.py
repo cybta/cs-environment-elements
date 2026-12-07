@@ -67,8 +67,9 @@ def _set(g, kw):
 
 
 def gen(z, what, x, y, rot=0.0, h=GROUND, **kw):
-    """One of the generators: what = table / pergola / firepit / planter / hedge / shrub / pool / greenhouse / beds."""
-    from cs_environment_elements.nature import hedge, shrubs
+    """One of the generators: what = table / pergola / firepit / planter / hedge / shrub / flowerbed / pool / greenhouse /
+    beds."""
+    from cs_environment_elements.nature import flower_bed, hedge, shrubs
     from cs_environment_elements.props import firepit, pergola, plantation, planter, pool, table
     sc = ctx.scene
     sc.cursor.location = (0, 0, 0)
@@ -82,6 +83,7 @@ def gen(z, what, x, y, rot=0.0, h=GROUND, **kw):
                        "planter": (planter, sc.cs_planter, planter.prefix),
                        "hedge": (hedge, sc.cs_hedge, lambda _g: "hedge"),
                        "shrub": (shrubs, sc.cs_shrub, lambda _g: "shrub"),
+                       "flowerbed": (flower_bed, sc.cs_flower_bed, lambda _g: "flowers-bed"),
                        "pool": (pool, sc.cs_pool, lambda _g: pool.PREFIX)}[what]
         _set(g, kw)
         root, info = mod.build(ctx, g, name=naming.next_name(pre(g)))

@@ -34,6 +34,7 @@ class Kit:
         self.rng = random.Random(seed * 13 + 5)          # boards: which board of the sheet, where along it
         self.prng = random.Random(seed * 7 + 1)          # plants
         self.panel_lod = panel_lod
+        self.old_wood = False                            # timbers in the old fences' planks instead of oak
         self.notes = []
 
     def objects(self):
@@ -61,6 +62,9 @@ class Kit:
         a /= L
         b = Vector(side)
         b = (b - a * b.dot(a)).normalized()
+        if self.old_wood and mat == pm.WOOD:              # one plank strip of the fence sheet, grain along it
+            self.frame.box((p0 + p1) / 2, a, b, L, w, d, pm.OLD_WOOD)
+            return
         oak_slat(self.frame, self.rng, (p0 + p1) / 2, a, b, L, w, d, mat)
 
     def box(self, center, a, b, L, W, T, mat):

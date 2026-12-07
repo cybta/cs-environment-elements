@@ -36,6 +36,9 @@ class PLANTATION_Settings(PropertyGroup):
     # raised beds
     bed_length: FloatProperty(name="Length (m)", default=2.4, min=0.6, max=6.0, step=10, precision=2)
     bed_width: FloatProperty(name="Width (m)", default=1.2, min=0.4, max=2.0, step=5, precision=2)
+    bed_wood: EnumProperty(name="Wood", default="OAK", items=[
+        ("OAK", "Oak", "Warm new oak boards"),
+        ("OLD", "Old Planks", "The old fences' weathered grey planks (the old neighbourhood's yards)")])
     bed_height: FloatProperty(name="Height (m)", default=0.3, min=0.15, max=1.0, step=5, precision=2,
                               description="Boards about 15 cm high, stacked on edge to this height")
     bed_rows: IntProperty(name="Rows", default=1, min=1, max=12, description="Beds one behind another (along Y)")
@@ -268,6 +271,7 @@ def draw_beds(layout, context):
         if g.bed_cols > 1:
             c.prop(g, "bed_gap_cols")
             c.prop(g, "bed_stones")
+    layout.prop(g, "bed_wood")
     layout.prop(g, "crop")
     layout.prop(g, "seed")
     n = g.bed_rows * g.bed_cols

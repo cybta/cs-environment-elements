@@ -84,6 +84,7 @@ def build(g):
     """Raised beds from the panel's settings (props/plantation.py) -> (Kit, summary)."""
     from .plantation_frame import Kit
     K = Kit(seed=g.seed)
+    K.old_wood = g.bed_wood == "OLD"
     L, W, H = g.bed_length, g.bed_width, g.bed_height
     rows, cols = g.bed_rows, g.bed_cols
     pitch_x, pitch_y = L + g.bed_gap_cols, W + g.bed_gap_rows

@@ -311,6 +311,116 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
         (Black / White / Red / Yellow / Blue / Green; the row: Black / White / Colours). The buried ones sit in a soil
         mound of the scene's C_world_dirt (shared by name), faces under the ground dropped. Maps:
         `tools/props/old_yard_tex.py`; `tools/props/build_pallets_tyres.py` -> `props/assets/street/old_yard_props.blend`
+  - [x] Outdoor toilet (2026-12-06, user's photo of a red-stained garden privy): Props > Old > Garden & Yard >
+        "Outdoor Toilet", Wood: Red Stain (the photo; `outhouse_stain.png` / `outhouse_trim.png`, the fence plank sheet
+        re-toned so plank() UVs fit) or Weathered (C_fence_old_wood). 1.06 x 1.1 m, 2.3 m: skids, butted boards, dark
+        corner / door trim, lean-to deck under a galvanised corrugated sheet (real ribs; the cottages' roof picture),
+        window over the door, seat with its hole, paper roll, concrete step. The door is its own child, origin on the
+        hinge (left), opens outward about local Z (minus). Body 3,946 + door 496 tris.
+        `tools/props/build_outhouse.py` -> `props/assets/garden/outhouse.blend`
+  - [x] Old dog house (2026-12-06, "simple, old wooden planks"): Props > Old > Garden & Yard > "Dog House": all fence
+        planks, gable roof of boards with ragged ends, ridge cap, barge boards, one side board gone. 2,640 tris.
+        `tools/props/build_dog_house_old.py` -> `props/assets/garden/dog_house_old.blend` (shared bits for both:
+        `tools/props/outbuild_lib.py`)
+  - [x] Old mailbox with the lot number (2026-12-06, user's 3 photos): Props > Old > Mailboxes > "Mailbox with Lot
+        Number" (props/mailbox.py panel): Style Rusty Pipe Post / Black Timber Post (finial, arm, brace) / Silver Iron
+        Stake (on a plank), Lot (text: 0-9, A-Z, - #; the lots are C1..C20), Number on Sides / Door, Rotation; Add
+        Mailbox, Set Number on the selected one.
+        US T1 box (0.48 x 0.165 m), door hinged at the bottom (opens about local X), flag on the back half (rises about
+        local X, minus). The number is sticker quads (mailbox_geom.py; atlas mailbox_digits.png rendered from Blender's
+        font, 8 x 5 grid) under the box and the door. ~600 tris without the number. `tools/props/build_mailbox.py` (+ mailbox_tex.py)
+        -> `props/assets/street/mailbox_old.blend`
+  - [x] West Side lot C1 furnished (2026-12-06, user: "start with one cottage lot"; lots C1..C20 = lot-01..20 outlines):
+        cottage-timber-1. `tools/scenes/west/probe_lot.py -- <n>` (road file -> out/west_lot_<nn>.json: lot, gates, ground
+        heights in the cottage's space, top view), `west/cottage_lot_kit.py` (helpers over villa2_lot_kit), `west/lot_c01.py`
+        (the layout, into houses/cottage-timber-1.blend "cottage-timber-1 Yard"; backup in West Side/backups),
+        `west/render_lot.py -- <n> [name:x,y,z:x,y,z:lens ...]` (views in the road scene, extra close-ups).
+        Garden added the same day (`west/lot_c01_garden.py`): cottage flower beds (veranda, steps, front fence), the old
+        kitchen garden (6 raised beds of old planks, slab path, rain drum), the campfire corner (campfire, log bench,
+        3 stumps), oak, maple, 2 small fruit trees, 2 bushes ("Trees (placed in Godot)"). 64 meshes, 69k tris
+  - [x] Campfire (2026-12-06, "a small modest fireplace more like a campaign style fireplace"): Props > Old > Garden &
+        Yard > "Campfire", Style Stone Ring (1,344 tris) / Cooking Tripod (iron tripod, chain, sooty pot: 2,226 tris):
+        eleven field stones sooted on the fire side, ash bed, four half-burnt logs (bark outside, charred inside), stubs,
+        three spare logs to +X. Also "Stump Seat" (43 tris) and "Log Bench" (110 tris). Atlas campfire_atlas_1k.png
+        (stone, soot, ash, char, scorch: `tools/props/campfire_tex.py`) + the woodshed's firewood atlas.
+        `tools/props/build_campfire.py` -> `props/assets/garden/campfire.blend`
+  - [x] Raised beds: Wood Oak / Old Planks (2026-12-06): Props > Plantation > Raised Beds; Old Planks = the old fences'
+        C_fence_old_wood, each board one plank strip (plantation_frame.Kit.old_wood)
+  - [x] Fixes before the next lots (2026-12-06, user's review of C1):
+        oil drums: the user's reshaped DrumRust for all drums and the burn barrel (sharper hoops +-12 mm, one ring
+        by each chime; build_old_props.drum_profile); digging fork: the shoulder bar under the socket, ends turned
+        into the outer tines, every tine starting in it (was floating under an arch), then forged ("more organic"):
+        outer tines and shoulder one tapering U, inner tines filleted out of its underside, a neck into the socket
+        (2,300 tris); shovel: the dish shallows to
+        nothing at the point (full depth there left a spike behind the tip); campfire logs: bark photo toasting
+        through a ragged burn line into cracked char (each block its own shade), ash and a crumbly crust toward a
+        broken, ragged tip. West Side outhouses: Weathered (cottage_lot_kit.DEFAULT_VARIANTS). library.source now
+        re-appends an asset rebuilt since a file cached it (cs_mtime; old caches refresh once)
+  - [x] West Side lots C2 and C3 furnished (2026-12-06, after the user took the path out of C1's beds): west/lot_c02.py
+        (cottage-painted-1: the road and its gate on the right fence; mailbox on a timber post, dog house by the gate,
+        table and benches, outhouse back left, woodshed on the back fence, clothesline in front, six Old Planks beds,
+        a cooking-tripod campfire, maples) and west/lot_c03.py (cottage-painted-2: double gate in front; stake mailbox,
+        a front table under a maple, outhouse back right, clothesline back left, four beds, a flower bed round the road
+        file's rock, a stone-ring campfire, an oak); about 65k triangles each, trees included. The kit now flattens the
+        old yard's bumps out of the probe's ground grid and reports pieces that go through the fence
+  - [x] Old wooden garage (2026-12-06, user: "an old wooden garage ... where people put their tools and the things
+        they don't need ... small garage"): tools/props/build_garage_old.py -> props/assets/garden/garage_old.blend,
+        Props > Old > Garden & Yard > Old Garage, Wood: Weathered / Red Stain / Green & Cream. 3 x 4 m board-and-batten
+        on a slab, gable front, corrugated roof, two plank doors (own objects on their hinges), side window; inside a
+        workbench + vise + tool board, shelf of boxes and tins, tyres, ladder, rake, broom, crate. 7.1k triangles.
+        On the West Side: lot_auto places one per lot (yard_groups.garage: on a fence, facing the drive);
+        C1..C3 by hand where the drive ends (west/lot_garages.py added them to the saved files; lot_c0N.py too)
+  - [x] Closed / open garage (2026-12-06, user: "a closed one that never opens that we can minimise ... (we can use
+        this in the game for now) and another one that opens with all the props in it"): Old Garage is now the closed
+        one (one mesh, doors shut and built in, nothing inside, no inner framing or door braces: 4.5k tris);
+        Old Garage (Opens) keeps the doors on their hinges and the junk (7.1k). Same three woods.
+  - [x] West Side: no flowering bushes (2026-12-06, user: "replace all the bush-flowering with something else"): each
+        became a Nature > Shrub (ck.shrub: mostly round, every third a cypress, kept inside the fence) in
+        "<cottage> Yard" / Shrubs. west/lot_refresh.py did both changes in place in all 20 cottage files (garage
+        swapped for the closed one where it stood; user edits such as C12's kept; backups *_before_refresh_*)
+  - [x] Fence guide in every West Side cottage file (2026-12-06, user: "paint a path on the houses .blend files where
+        the fences goes so I can arrange the props"): west/fence_guide.py -- <n> -> collection "<cottage> Fence Guide"
+        (outside the Yard): orange fence line, green gates, pale leaf swings, on the ground, in front, unselectable,
+        not rendered
+  - [x] The game's workshop as a West Side house file (2026-12-07, user: "I can't find the atelier or workshop that we
+        are using in the game the blender file"): the game loads data/models/village/workshop.gltf (house 6 of the old
+        village; atelier.glb is the older room, unused); its .blend (ref/the Big Scene/the Neighborhood.blend /
+        neighborhood-v2.blend) is gone from disk. west/import_workshop.py imports the glTF + its sign + Lot_06_Details
+        into houses/workshop.blend (collection/root "workshop", door to -Y, middle at the origin, textures packed)
+        and west/place_workshop.py linked it into the road file (instance "workshop" in "ON Cottages") on the free
+        grass beside lot 13, door toward the road's end; no fence (user: "I can rotate it later")
+  - [x] The workshop's outside redone as an old brick workshop (2026-12-07, user: "keep the same dimensions windows
+        placement ... fit the spirit of the old village keep it with bricks"): west/workshop_exterior.py (reruns from
+        backups/workshop_before_exterior_2026-12-07.blend). White plaster -> red_brick_03 (box-mapped, 0.8 m a
+        repeat), darker brick plinth course; the hip roof -> a 25 deg gable roof over the door (same clay tiles, ridge
+        roll, tiled verges); brick gables with a round vent, stepped cornice, corner piers, soldier heads, concrete
+        sills, a brick chimney; wooden window frames -> painted steel; new gutters + downpipes; the path lights and the
+        hip roof's fascia/gutter ring gone. Inside, door, glass, sign and openings untouched. The game still loads
+        village/workshop.gltf: re-export from houses/workshop.blend if the game should get the new look
+  - [x] One more electric pole on the West Side road (2026-12-06, user: "between cottage-painted-9 and
+        cottage-timber-4"): west/add_pole.py put pole-old-electric-2arm-8 by lots 12/13's front corner, a span from
+        2arm-1 (the line's old end) and service drops to both cottages (lot 12's long one replaced); road file backup
+        *_before_pole_2026-12-06. Then (user: "one more at the end of the cottage-timber-4 lot so it can give it
+        electricity"): add_pole.py -- 13-end put pole-old-electric-2arm-9 (with a lamp) at the far end of lot 13's
+        front fence, wired from 2arm-8, lot 13's cable now 3.8 m from it (backup *_before_pole_13-end_*).
+        (Re-probe lots 12/13 before planning them again: their json lacks the poles.)
+  - [x] West Side touch-ups after the user's own arranging (2026-12-06): west/lot_touchup.py -- <n> [tools] [beds],
+        in place. Shovels and forks put to rest ("standing there in the air"; redone after "colliding with the firewood
+        storage and each others"): west/tool_rest.py tips each tool's real mesh toward the wall until its top touches
+        (BVH overlap against the meshes round it and the other tool), the fork flat on the ground on odd lots or
+        where it can't lean cleanly;
+        teardrop planting beds (new Planting Bed outline "Teardrop", stone edging) in the biggest free spaces, kept off
+        the gate's drive and parking, the walk, sheds' doors and trunks ("huge empty spaces"). lot_auto / yard_groups
+        still put the tools upright: run lot_touchup ... tools after any rerun
+  - [x] West Side lots C4..C20 (2026-12-06, user: "let's do all the others"): planned per lot by west/lot_auto.py
+        (yard_plan.py: the lot's fences, gates and their swing, the drive and the walk, the cottage's own footprint, the
+        road file's trees and rocks on a 10 cm grid; yard_groups.py: outhouse, woodshed + barrels/tools, Old Planks
+        beds, washing, campfire, sitting, dog house, bins, pallets, rain barrel, hose, tyres, wheelbarrow, crates;
+        yard_green.py: veranda / wall / fence flower beds, big tree, front tree, fruit trees, bushes). Each lot varies
+        (settings(n): mailbox style, campfire style, bed layout, big tree, extras); the old wingback armchair (interior
+        catalog, ~10k triangles) on C4, C10, C16 at the table and C7, C13, C19 alone by the cottage wall (user:
+        "sometimes"). west/draw_plan.py draws out/west_lot_NN_plan.png to check a lot without rendering; probe_lot.py
+        takes `norender`. Per-lot fixes after the user's review go in lot_auto.LOTS
 
 ## Phase 5 — Nature additions
 

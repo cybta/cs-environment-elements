@@ -29,9 +29,10 @@ NAMES = [
     "C_leaf_pictures",         # PIC: the same leaves, tinted mid green (chard, seedlings)
     "C_leaf_pictures_dark",    # PIC_DARK: and dark green (kale)
     "C_marigold",              # MARIGOLD: the user's marigold picture, leaf and heads (tools/make_marigold_textures.py)
+    "C_fence_old_wood",        # OLD_WOOD: the old fences' weathered planks (raised beds' Wood: Old Planks)
 ]
 (WOOD, SOIL, LEAF, LEAF_DARK, LEAF_LIGHT, FLOWER_Y, FLOWER_O, TRAY, POT, POLY, GLASS, SOLAR, ALU, DARK,
- STONE, GRASS, LETTUCE, PIC, PIC_DARK, MARIGOLD) = range(len(NAMES))
+ STONE, GRASS, LETTUCE, PIC, PIC_DARK, MARIGOLD, OLD_WOOD) = range(len(NAMES))
 
 # The far look of the see-through panels (buildings/lod.py "lod_mat"): opaque, so the culled-away inside does not
 # show as a hole; tinted by the plants a greenhouse is full of
@@ -156,3 +157,11 @@ def compact(parts):
     for P in parts:
         P.mats = [remap[m] for m in P.mats]
     return [NAMES[m] for m in used]
+
+
+def _old_wood(name):
+    from ..buildings import fence_geom
+    return fence_geom.wood_material(name)
+
+
+nm._SPECIAL.setdefault("C_fence_old_wood", _old_wood)

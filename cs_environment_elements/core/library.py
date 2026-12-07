@@ -91,7 +91,7 @@ def relink_images(images=None):
 
 
 # --------------------------------------------------------------------------
-# Sources (appended once)
+# Sources (appended once; again when the asset file is newer than the copy)
 # --------------------------------------------------------------------------
 
 def library():
@@ -113,6 +113,10 @@ def source(path, objects=None):
     key = os.path.relpath(path, PKG_DIR).replace("\\", "/")
     lib = library()
     coll = next((c for c in lib.children if c.get("cs_src") == key), None)
+    mtime = os.path.getmtime(path) if os.path.exists(path) else None
+    if coll is not None and mtime is not None and coll.get("cs_mtime", 0.0) < mtime - 1.0:
+        _drop(coll)                                # the asset was rebuilt since: append it again (placed copies stay)
+        coll = None
     if coll is None:
         if not os.path.exists(path):
             raise FileNotFoundError(path)
@@ -122,6 +126,7 @@ def source(path, objects=None):
             dst.objects = list(names)              # Blender swaps this list's names for objects
         coll = bpy.data.collections.new("CSLib_" + os.path.splitext(os.path.basename(path))[0])
         coll["cs_src"] = key
+        coll["cs_mtime"] = mtime or 0.0
         lib.children.link(coll)
         for name, ob in zip(names, dst.objects):
             if ob is None:
@@ -137,6 +142,14 @@ def source(path, objects=None):
     if objects:
         tops = [o for o in tops if o.get("cs_name", o.name) in objects]
     return tops
+
+
+def _drop(coll):
+    """Remove a cached source (its objects; meshes still used by placed copies stay)."""
+    for ob in list(coll.all_objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    for c in list(coll.children_recursive) + [coll]:
+        bpy.data.collections.remove(c)
 
 
 def _share_scene_materials(new):

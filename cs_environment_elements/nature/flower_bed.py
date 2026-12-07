@@ -179,6 +179,7 @@ def scatter(ring, mix, seed, avoid=(), spread=1.0, scale=1.0):
 class FLOWERBED_Settings(PropertyGroup):
     shape: EnumProperty(name="Outline", default="OVAL", items=[
         ("RECT", "Rectangle", "A rectangle"), ("OVAL", "Oval", "An oval"),
+        ("DROP", "Teardrop", "Round at +X, narrowing to a blunt end at -X"),
         ("CURVE", "Curve", "The selected closed curve, as drawn (any shape)")])
     length: FloatProperty(name="Length (m)", default=3.0, min=0.4, max=40.0, step=10, precision=2)
     width: FloatProperty(name="Width (m)", default=1.4, min=0.4, max=40.0, step=10, precision=2)
@@ -215,9 +216,14 @@ def outline(context, g, curve=None):
         mid = Vector(((min(p.x for p in pts) + max(p.x for p in pts)) / 2, (min(p.y for p in pts) + max(p.y for p in pts)) / 2, z))
         return [Vector((p.x - mid.x, p.y - mid.y)) for p in pts], mid
     a, b = g.length / 2, g.width / 2
-    if g.shape == "OVAL":
+    if g.shape in ("OVAL", "DROP"):
         n = max(16, min(64, round(math.pi * (a + b) / .2)))
-        ring = [Vector((a * math.cos(k * math.tau / n), b * math.sin(k * math.tau / n))) for k in range(n)]
+        ts = [k * math.tau / n for k in range(n)]
+        if g.shape == "OVAL":
+            ring = [Vector((a * math.cos(t), b * math.sin(t))) for t in ts]
+        else:                                     # (user, 2026-12-06: a bed like the picture's, one end narrower)
+            ring = [Vector((a * math.cos(t), b * math.sin(t) * (0.42 + 0.58 * (1 + math.cos(t)) / 2) ** 0.8)) for t in ts]
+            ring = [Vector((p.x, p.y / 0.796)) for p in ring]     # the widest point is then the width asked
     else:
         ring = [Vector(p) for p in ((-a, -b), (a, -b), (a, b), (-a, b))]
     return ring, context.scene.cursor.location.copy()

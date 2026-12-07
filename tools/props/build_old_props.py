@@ -318,15 +318,19 @@ DR, DH, DRUM_N = 0.2925, 0.88, 24
 HOOPS = (0.293, 0.587)
 
 
+HOOP_W = 0.012                                             # half a rolling hoop's height
+
+
 def drum_profile(open_top=False):
+    """The user's reshaped drum (2026-12-06, in lot C1's drum-old-rusty-1): sharper rolling hoops (+-12 mm, were
+    +-24) and one ring above the bottom chime and under the top one (two before), the bottom one drawn in a little."""
     P = [(0.0, 0.012), (DR - 0.016, 0.012), (DR - 0.012, 0.0), (DR - 0.002, 0.0), (DR + 0.003, 0.010),
-         (DR + 0.001, 0.024), (DR - 0.002, 0.034)]
+         (DR - 0.0092, 0.024)]
     for hz in HOOPS:
-        P += [(DR - 0.002, hz - 0.024), (DR + 0.010, hz), (DR - 0.002, hz + 0.024)]
-    P += [(DR - 0.002, DH - 0.034), (DR + 0.001, DH - 0.022), (DR + 0.003, DH - 0.010), (DR - 0.002, DH),
-          (DR - 0.012, DH - 0.005)]
+        P += [(DR - 0.002, hz - HOOP_W), (DR + 0.010, hz), (DR - 0.002, hz + HOOP_W)]
+    P += [(DR - 0.0017, DH - 0.022), (DR + 0.003, DH - 0.010), (DR - 0.002, DH), (DR - 0.012, DH - 0.005)]
     if open_top:                                           # inner wall: rings at the outer ones' heights (dents)
-        zs = [0.034] + [hz + d for hz in HOOPS for d in (-0.024, 0.0, 0.024)] + [DH - 0.034]
+        zs = [0.024] + [hz + d for hz in HOOPS for d in (-HOOP_W, 0.0, HOOP_W)] + [DH - 0.022]
         P += [(DR - 0.009, DH - 0.02)] + [(DR - 0.009, z) for z in reversed(zs) if z > 0.06] + [(DR - 0.009, 0.06),
                                                                                              (0.0, 0.06)]
     else:

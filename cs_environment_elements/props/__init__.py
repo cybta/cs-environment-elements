@@ -5,12 +5,12 @@ garden pergolas (tools/props/build_street_lamps.py, build_pergolas.py). Plus one
 swimming pool (pool.py), the pergola at any size (pergola.py) and the fire pit lounge (firepit.py), each with its
 own panel under Props and LODs; the garden table (table.py), the plantation's greenhouses and raised beds
 (plantation.py) and the planters (planter.py) are drawn as catalog pieces. The garden path
-(garden_path.py) lays stones or slabs along a curve."""
+(garden_path.py) lays stones or slabs along a curve; the old mailbox (mailbox.py) gets a lot number."""
 
 import os
 
 from ..core.asset_ui import Catalog
-from . import catalog, firepit, garden_path, pergola, plantation, planter, pool, table
+from . import catalog, firepit, garden_path, mailbox, pergola, plantation, planter, pool, table
 
 ASSET_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
@@ -26,9 +26,11 @@ def register():
     plantation.register()
     planter.register()
     garden_path.register()
+    mailbox.register()
 
 
 def unregister():
+    mailbox.unregister()
     garden_path.unregister()
     planter.unregister()
     plantation.unregister()

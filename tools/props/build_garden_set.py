@@ -178,7 +178,8 @@ def shovel():
         row = []
         for i in range(nu + 1):
             u = -1 + 2 * i / nu
-            row.append(bm.verts.new((u * w, -0.035 * (1 - u * u) - 0.01 * v, 0.004 + v * Hb)))
+            dish = 0.035 * (1 - u * u) * w / W           # the dish shallows to nothing at the point (user, 2026-12-06:
+            row.append(bm.verts.new((u * w, -dish - 0.01 * v, 0.004 + v * Hb)))   # full depth there left a spike)
         grid.append(row)
     sheet = []
     for a, b in zip(grid, grid[1:]):
@@ -198,15 +199,59 @@ def shovel():
     return done("GardenShovel", [WOOD, "DarkSteel", "GalvSteel"])
 
 def fork():
+    """A forged digging fork (user, 2026-12-06: "more organic"): the outer tines and the shoulder are one bar bent into
+    a U, thickest across the shoulder and tapering down to the points, the inner tines flaring out of the shoulder like
+    a forged fillet, the socket narrowing into a neck that runs into the shoulder's middle. Tines a touch uneven,
+    curving forward to their points."""
     begin()
-    zt = 0.31
-    xs = (-0.084, -0.028, 0.028, 0.084)
-    for x in xs:                                                     # tines: square, tapering, curving forward a touch
-        pts = [Vector((x * (1 - 0.04 * k / 5), -0.004 * k * k / 5, zt - zt * k / 5)) for k in range(6)]
-        paint(new_faces(tube, pts, lambda t: 0.0075 - 0.0055 * t, sides=4), 1)
-    paint(bent([(-0.092, 0, zt + 0.01), (-0.06, 0, zt + 0.05), (0.06, 0, zt + 0.05), (0.092, 0, zt + 0.01)],
-               0.01, bend=0.04, sides=6), 1)
-    socket(zt + 0.04, zt + 0.22, 0.022, 0.0195)
+    zt = 0.31                                                        # where the tines leave the shoulder
+    bar_z = zt + 0.03                                                # the shoulder's centre line
+    g = random.Random(17)
+
+    def tine_pts(x, top, n=7):
+        """From the shoulder down to the point: drawing in a little, curving forward, a touch uneven."""
+        lean, bow = g.uniform(-0.004, 0.004), g.uniform(0.003, 0.006)
+        return [Vector((x * (1 - 0.05 * (k / n) ** 1.5) + lean * k / n, -bow * 4 * (k / n) ** 2, top * (1 - k / n)))
+                for k in range(n + 1)]
+
+    # the U: left point up, round the corner, across the shoulder (bowed up a touch), down to the right point
+    left = list(reversed(tine_pts(-0.084, zt)))
+    right = tine_pts(0.084, zt)
+    across = [Vector((x, 0, bar_z + 0.004 * (1 - (x / 0.084) ** 2))) for x in (-0.05, -0.017, 0.017, 0.05)]
+    path = fillet(left + [Vector((-0.084, 0, bar_z))] + across + [Vector((0.084, 0, bar_z))] + right, 0.03, seg=4)
+    lens = [0.0]
+    for a, b in zip(path, path[1:]):
+        lens.append(lens[-1] + (a - b).length)
+    tine_t = (lens[len(left) - 1] + 0.02) / lens[-1]                # where a tine meets the corner (as a fraction)
+
+    def u_radius(t):
+        e = min(t, 1 - t)                                            # 0 at the points, .5 mid-shoulder
+        if e < tine_t:
+            k = e / tine_t
+            return 0.0022 + 0.0058 * k ** 0.7                         # the tine: point to 8 mm
+        return 0.008 + 0.0022 * min(1.0, (e - tine_t) / (0.5 - tine_t)) ** 0.5     # the shoulder, thickest mid-way
+    paint(new_faces(tube, path, u_radius, sides=6), 1)
+    for x in (-0.028, 0.028):                # inner tines: their top inside the shoulder, a fillet at its underside
+        pts = [Vector((x, 0, bar_z)), Vector((x, 0, bar_z - 0.0085)), Vector((x, 0, zt))] + tine_pts(x, zt)[1:]
+        lens_i = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            lens_i.append(lens_i[-1] + (a - b).length)
+        k1, k2 = lens_i[1] / lens_i[-1], lens_i[2] / lens_i[-1]
+        knots = [(0.0, 0.0055), (k1, 0.0084), (k2, 0.0072), (1.0, 0.0022)]    # (inside the 6-sided bar: < 8.8 mm)
+
+        def r_in(t, knots=knots):
+            for (t0, r0), (t1, r1) in zip(knots, knots[1:]):
+                if t <= t1:
+                    f = (t - t0) / max(t1 - t0, 1e-9)
+                    return r0 + (r1 - r0) * (f if t0 < k2 else f ** 0.8)
+            return knots[-1][1]
+        paint(new_faces(tube, pts, r_in, sides=6), 1)
+    # the neck and socket: narrow where they run into the shoulder, widening up to take the shaft; and the rivet
+    neck = [(0.0, bar_z - 0.008), (0.0115, bar_z - 0.008), (0.0135, bar_z + 0.006), (0.0148, bar_z + 0.03),
+            (0.0175, bar_z + 0.07), (0.0205, bar_z + 0.13), (0.0215, zt + 0.22), (0.0, zt + 0.22)]
+    paint(new_faces(lathe, neck, segs=12), 1)
+    paint(along(new_faces(lathe, [(0, 0), (0.006, 0), (0.005, 0.004), (0, 0.005)], segs=6),
+                (0, -0.0205 - 0.001, bar_z + 0.15), (0, -1, 0)), 1)
     shaft(zt + 0.2, 0.93)
     d_handle(0.93)
     return done("GardenFork", [WOOD, "DarkSteel"])
