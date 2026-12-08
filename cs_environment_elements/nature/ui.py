@@ -184,18 +184,18 @@ class TreeGenSettings(bpy.types.PropertyGroup):
 
 
 def active_settings(context):
-    """The selected tree's settings, or the scene's settings for the next new tree."""
+    """The selected tree's settings, or the scene's settings for the next new tree.
+    Only a tree that is really selected counts: Blender keeps the last clicked object
+    active after a click in empty space, and the panel would go on editing (and, on a
+    species change, regrowing) that tree instead of setting up a new one."""
     obj = context.active_object
-    if core.is_tree(obj):
+    if core.is_tree(obj) and obj.select_get():
         return obj.treegen, obj
     return context.scene.treegen, None
 
 
 def selected_trees(context):
-    trees = [obj for obj in context.selected_objects if core.is_tree(obj)]
-    if core.is_tree(context.active_object) and context.active_object not in trees:
-        trees.append(context.active_object)
-    return trees
+    return [obj for obj in context.selected_objects if core.is_tree(obj)]
 
 
 # ----------------------------------------------------------------------------
@@ -204,7 +204,9 @@ def selected_trees(context):
 class TREEGEN_OT_generate(bpy.types.Operator):
     bl_idname = "treegen.generate"
     bl_label = "Generate"
-    bl_description = "Generate 1 to 4 trees or bushes from the settings shown, spaced out along X at the 3D cursor"
+    bl_description = ("Generate 1 to 4 new trees or bushes from the settings shown, spaced out along X "
+                      "at the 3D cursor. With a tree selected they start from its settings; the selected "
+                      "tree itself is never replaced")
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -314,7 +316,7 @@ class TREEGEN_PT_panel(bpy.types.Panel):
         if tree is not None:
             layout.label(text="Editing: %s" % tree.name, icon="OUTLINER_OB_MESH")
         else:
-            layout.label(text="New tree settings", icon="ADD")
+            layout.label(text="New tree settings (select a tree to edit it)", icon="ADD")
 
         col = layout.column()
         col.prop(settings, "species")

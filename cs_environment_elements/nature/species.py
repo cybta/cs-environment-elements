@@ -9,8 +9,14 @@ from .bushes import grow_bush
 from .skeleton import GOLDEN_ANGLE, UP, Skeleton, Warp, horizontal, lerp, rot_z, smooth_joint
 
 # LOD 0 triangle budgets (min, max). Trees are ordinary by default; ticking Hero Tree in the
-# panel gives a tree the hero budget. A species with its own "tri_min"/"tri_max" keeps those.
+# panel gives a tree the hero budget. A species with its own "tri_min"/"tri_max" keeps those;
+# one with "tree_budget" uses it instead of TREE_BUDGET when it is not a hero.
+# "cards_on_twigs": foliage cards are snapped onto the bark as built, and the ones the budget
+# enlarges grow out from their stem instead of about their middle (nodes.py, Cards On Twigs).
 TREE_BUDGET = (500, 3000)
+# Oak and maple: their natural crown is ~25k triangles. Squeezed into TREE_BUDGET the budget
+# solver keeps few cards and grows them to ~2.7 m, every leaf ~40 cm across.
+BROADLEAF_BUDGET = (2000, 10000)
 HERO_BUDGET = (25000, 50000)
 
 
@@ -18,7 +24,9 @@ def budget(species, hero):
     spec = SPECIES[species]
     if "tri_min" in spec:
         return spec["tri_min"], spec["tri_max"]
-    return HERO_BUDGET if hero else TREE_BUDGET
+    if hero:
+        return HERO_BUDGET
+    return spec.get("tree_budget", TREE_BUDGET)
 
 
 START_KEYS = ("height", "bole", "canopy", "trunk_radius", "twist", "lean")
@@ -56,13 +64,15 @@ SPECIES = {
                     "and tapering to the top",
         height=14.0, bole=2.2, canopy=15.0, trunk_radius=0.8,
         twist=math.radians(12.0), lean=math.radians(2.0),
-        sides=10, segment=0.035, bark_v=0.8, bark_u=4),
+        sides=10, segment=0.035, bark_v=0.8, bark_u=4, tree_budget=BROADLEAF_BUDGET,
+        cards_on_twigs=True),
     "MAPLE": dict(
         label="Maple",
         description="Gnarled limbs under a dense egg-shaped crown of broad leaves",
         height=15.0, bole=2.6, canopy=12.5, trunk_radius=0.7,
         twist=math.radians(12.0), lean=math.radians(2.0),
-        sides=10, segment=0.035, bark_v=0.8, bark_u=4),
+        sides=10, segment=0.035, bark_v=0.8, bark_u=4, tree_budget=BROADLEAF_BUDGET,
+        cards_on_twigs=True),
 }
 # Bushes ("bush": no wood, only leaf and flower cards; the panel shows the bush settings).
 SPECIES["BUSH"] = dict(
@@ -414,6 +424,8 @@ def grow_pine(p, rng):
 # ----------------------------------------------------------------------------
 # Broadleaves: oak and maple
 # ----------------------------------------------------------------------------
+BROADLEAF_CARD = 0.085     # sprig card length / crown width, before the budget grows it
+
 # Crown outline. "widest": how far up the crown (0 bottom, 1 top) the widest ring sits.
 # "taper": 2 gives a rounded dome above that ring, towards 1 a straight-sided cone.
 # "low": sine of the lowest limb's elevation seen from the crown centre.
@@ -434,7 +446,7 @@ def grow_broadleaf(p, rng, crown):
     density = p["density"]
     gnarl = 2.0 * p["gnarl"]
     bole = min(p["bole"], 0.5 * H)
-    card = D * 0.11                        # sprig card length
+    card = D * BROADLEAF_CARD              # sprig card length
     sk = Skeleton(Warp(p, 0.7 * H))
 
     ph1, ph2 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
@@ -479,7 +491,7 @@ def grow_broadleaf(p, rng, crown):
         pts = [out * (ln * s) + np.array([0.0, 0.0, 0.35 * r0 * (1 - s) ** 1.7 - 0.1 * r0 * s]) for s in (1.0, 0.7, 0.4, 0.1)]
         sk.branch(pts + [axis(0.25 * r0)], [0.07 * r0, 0.17 * r0, 0.3 * r0, 0.5 * r0, 0.62 * r0], 1)
 
-    def add_sprig(position, outward, spread=1.0):
+    def add_sprig(position, outward, spread=1.0, twig=-1):
         """A foliage card: tilted any way, but biased to face outward/up like sunlit leaf clusters."""
         d = np.asarray(outward, float)
         d = d / max(np.linalg.norm(d), 1e-6)
@@ -487,16 +499,17 @@ def grow_broadleaf(p, rng, crown):
         d = d / max(np.linalg.norm(d), 1e-6)
         size = card * rng.uniform(0.75, 1.25)
         flip = -1.0 if rng.random() < 0.5 else 1.0
-        sk.leaf(position - d * size * 0.2, d, (size * flip, size, size),
-                roll=rng.uniform(-1.4, 1.4))
+        # The card's stem point (its first leaves, see assets._sprig_card) on the twig itself.
+        sk.leaf(position, d, (size * flip, size, size), roll=rng.uniform(-1.4, 1.4), twig=twig)
 
     centre = np.array([0.0, 0.0, cz])
 
     def crown_fraction(pos):
         return crown_norm(pos - centre)
 
-    def side_branch(origin, direction, length, radius, level, limit):
-        """A wandering branch clipped to the crown. Returns its points and final direction."""
+    def side_branch(origin, direction, length, radius, level, limit, parent=-1):
+        """A wandering branch clipped to the crown. Returns its points, final direction,
+        length and branch index."""
         d = np.asarray(direction, float)
         d = d / max(np.linalg.norm(d), 1e-6)
         e = crown_fraction(origin + d * length)
@@ -517,17 +530,17 @@ def grow_broadleaf(p, rng, crown):
             pos = pos + d * (length / steps)
             pts.append(pos.copy())
             radii.append(radius * (1.0 - u) ** 0.8 + 0.006)
-        sk.branch(pts, radii, level)
-        return pts, d, length
+        return pts, d, length, sk.branch(pts, radii, level, parent)
 
-    def leafy_twigs(origin, direction, length, radius):
-        """Level-3 twig carrying sprigs along its outer half and a tuft at the tip."""
-        pts, d, length = side_branch(origin, direction, length, radius, 3, 1.0)
+    def leafy_twigs(origin, direction, length, radius, parent=-1):
+        """Level-3 twig carrying sprigs along its outer half and a tuft at the tip.
+        `parent`: the secondary branch it grows from, if any."""
+        pts, d, length, twig = side_branch(origin, direction, length, radius, 3, 1.0, parent)
         outward = pts[-1] - centre
         for _ in range(3):
-            add_sprig(pts[-1], outward, 0.8)
-        for q in pts[1:-1]:
-            add_sprig(q + d * rng.uniform(0.0, 0.3 * card), outward, 1.1)
+            add_sprig(pts[-1], outward, 0.8, twig)
+        for q, q_next in zip(pts[1:-1], pts[2:]):
+            add_sprig(q + (q_next - q) * rng.uniform(0.0, 0.6), outward, 1.1, twig)   # on the twig
 
     n_limbs = max(5, round(crown["limbs"] * density))
     base_az = rng.uniform(0, 6.28)
@@ -600,12 +613,12 @@ def grow_broadleaf(p, rng, crown):
             fork = math.radians(rng.uniform(40.0, 65.0))
             d = tangent * math.cos(fork) + normal * math.sin(fork)
             length = span * lerp(0.55, 0.3, s) * rng.uniform(0.85, 1.15)
-            sec, sec_d, length = side_branch(origin, d, length, parent_r * 0.5 + 0.012, 2, 0.96)
-            leafy_twigs(sec[-1], sec_d, length * 0.3, 0.014)
+            sec, sec_d, length, sec_id = side_branch(origin, d, length, parent_r * 0.5 + 0.012, 2, 0.96)
+            leafy_twigs(sec[-1], sec_d, length * 0.3, 0.014, sec_id)
             for j in (2, 4, 5, 6):
                 turn = (1.0 if (j + k) % 2 == 0 else -1.0) * math.radians(rng.uniform(40.0, 80.0))
                 td = rot_z(sec_d, turn) + UP * rng.uniform(-0.15, 0.5)
-                leafy_twigs(sec[j], td, length * rng.uniform(0.28, 0.45), 0.013)
+                leafy_twigs(sec[j], td, length * rng.uniform(0.28, 0.45), 0.013, sec_id)
     return sk
 
 

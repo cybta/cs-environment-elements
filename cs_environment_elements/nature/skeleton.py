@@ -64,11 +64,22 @@ class Skeleton:
         self.warp = warp
         self.points, self.radius, self.level, self.length, self.edges = [], [], [], [], []
         self.leaf_pos, self.leaf_rot, self.leaf_scale, self.leaf_rank = [], [], [], []
-        self.leaf_card = []
+        self.leaf_card, self.leaf_twig = [], []
+        # Per branch: (first point, budget cut, parent branch or -1); per point: its branch's cut.
+        self.branches, self.cut = [], []
 
-    def branch(self, points, radii, level):
+    def branch(self, points, radii, level, parent=-1):
+        """Add a branch; returns its index, for the leaves on it and the branches off it.
+        `parent` is the branch it grows from, if its leaves should follow it (see leaf)."""
         if self.warp is not None:
             points = [self.warp.point(q) for q in points]
+        index = len(self.branches)
+        # When the triangle budget is tight, the bark node tree removes branches whose cut is
+        # above its keep value: twigs (level 3, cut 0.5..1) go before secondary branches
+        # (level 2, 0..0.5), in an evenly spread order; trunk and limbs (-1) always stay.
+        order = (index * 0.7548776662 + 0.31) % 1.0
+        cut = 0.5 * order + (0.5 if level >= 3 else 0.0) if level >= 2 else -1.0
+        self.branches.append((tuple(float(c) for c in points[0]), cut, parent))
         base = len(self.points)
         travelled = 0.0
         for i, (p, r) in enumerate(zip(points, radii)):
@@ -79,10 +90,16 @@ class Skeleton:
             self.radius.append(float(r))
             self.level.append(level)
             self.length.append(travelled)
+            self.cut.append(cut)
+        return index
 
-    def leaf(self, position, direction, scale, roll=0.0, rank=None, up=(0.0, 0.0, 1.0), variant=0):
+    def leaf(self, position, direction, scale, roll=0.0, rank=None, up=(0.0, 0.0, 1.0), variant=0,
+             twig=-1):
         """Add a foliage card. The card's +Y points along `direction`, +Z is its top side.
-        `variant` picks one of the species' cards, unless the species mixes them (leaf_variants)."""
+        `variant` picks one of the species' cards, unless the species mixes them (leaf_variants).
+        `twig`: the branch the card hangs on. If the budget removes that branch, the card moves
+        to where it grew from (or where its parent grew from, if that went too), so it never
+        hangs in the air."""
         if self.warp is not None:
             direction = self.warp.direction(position, direction)
             position = self.warp.point(position)
@@ -104,6 +121,7 @@ class Skeleton:
         self.leaf_scale.append(tuple(float(c) for c in scale))
         self.leaf_rank.append(float(rank))
         self.leaf_card.append(variant)
+        self.leaf_twig.append(twig)
 
     def leaf_variants(self, mix, seed, canopy):
         """Which leaf-atlas cell each foliage card uses, in the shares given by `mix`.
@@ -146,6 +164,20 @@ class Skeleton:
             [np.zeros(n_branch, np.int32), sk.leaf_variants(mix, seed, canopy)]))
         zeros = [(0.0, 0.0, 0.0)] * n_branch
         attribute("rot", "FLOAT_VECTOR", np.array(zeros + sk.leaf_rot, np.float32).ravel(), "vector")
+        # Where each card goes if the budget removes its twig (cut / root) or the twig's parent
+        # branch too (cut2 / root2). Branch points carry their own cut.
+        cut, root, cut2, root2 = [], [], [], []
+        for position, twig in zip(sk.leaf_pos, sk.leaf_twig):
+            first, own, parent = sk.branches[twig] if twig >= 0 else (position, -1.0, -1)
+            up_first, up_cut, _ = sk.branches[parent] if parent >= 0 else (first, -1.0, -1)
+            cut.append(own)
+            root.append(first)
+            cut2.append(up_cut)
+            root2.append(up_first)
+        attribute("cut", "FLOAT", np.array(sk.cut + cut, np.float32))
+        attribute("cut2", "FLOAT", np.array([-1.0] * n_branch + cut2, np.float32))
+        attribute("root", "FLOAT_VECTOR", np.array(zeros + root, np.float32).ravel(), "vector")
+        attribute("root2", "FLOAT_VECTOR", np.array(zeros + root2, np.float32).ravel(), "vector")
         attribute("lscale", "FLOAT_VECTOR", np.array(zeros + sk.leaf_scale, np.float32).ravel(), "vector")
         mesh.update()
         return mesh

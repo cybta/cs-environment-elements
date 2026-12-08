@@ -35,7 +35,9 @@ TEX = os.path.join(GAME, "textures")
 # houses too, "4 trees of each ... repeated in all houses and Villas Lots"). CS_TREES_FOR="a,b" overrides.
 TREES_WITH = set(os.environ.get("CS_TREES_FOR", ",".join(
     ["villa-gable-2", "villa-gable-2-001", "villa-mediterranean-1", "villa-mediterranean-2", "villa-modern-1",
-     "villa-modern-2"] + ["east-house-%d" % n for n in range(7, 18)])).split(","))
+     "villa-modern-2"] + ["east-house-%d" % n for n in range(7, 18)]
+    # 2026-12-07, the West Side's furnished cottage yards ("<cottage> Trees (placed in Godot)") go into the game too
+    + ["cottage-painted-%d" % n for n in range(1, 17)] + ["cottage-timber-%d" % n for n in range(1, 5)])).split(","))
 
 
 def hashes():

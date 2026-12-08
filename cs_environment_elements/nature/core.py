@@ -15,7 +15,8 @@ STRUCTURE_PROPS = ("height", "bole", "canopy", "trunk_radius", "density", "seed"
                    "strands", "fluting", "root_length", "twist", "lean", "lean_dir",
                    "gnarl", "limb_droop", "flare", "flowers")
 COPIED_PROPS = ("species", "hero") + STRUCTURE_PROPS + ("leaf_scale", "preview_lod", "tri_min", "tri_max")
-SKELETON_ATTRIBUTES = ("radius", "level", "len", "leaf", "rank", "rot", "lscale")
+SKELETON_ATTRIBUTES = ("radius", "level", "len", "leaf", "rank", "rot", "lscale",
+                       "cut", "cut2", "root", "root2")
 
 _lock = {"depth": 0}
 
@@ -99,6 +100,7 @@ def sync_modifier(obj, lod=None, realize=False, trim=None, leaf_trim=None):
         "Budget Trim": s.budget_trim if trim is None else trim,
         "Leaf Trim": s.leaf_trim if leaf_trim is None else leaf_trim,
         "Leaf Scale": s.leaf_scale,
+        "Cards On Twigs": bool(spec.get("cards_on_twigs")),
         "Segment Length": spec["segment"] * s.height,
         "Trunk Sides": spec["sides"],
         "Bark V Scale": spec["bark_v"],

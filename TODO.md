@@ -211,6 +211,8 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
   - [x] **Street lamps (2026-11-29):** the modern bridge's lamp as props (Props > Street Lamps > New: single arm, double
         arm). One geometry for both: `buildings/bridge_modern.street_lamp`; `tools/props/build_street_lamps.py` ->
         `props/assets/lamps/street_lamps.blend`. Same materials as the bridge (C_bridge_steel / C_villa_trim / C_lamp_glow)
+  - [x] **East side streets lit (2026-12-07):** `tools/scenes/east_street_lamps.py`, 16 single-arm lamps along the east roads
+        (EAST_SIDE_NOTES); the game lights every street lamp head at night (StreetLights).
 - [~] Electricity poles with sagging wires (wires only in the old neighbourhood scene so far, street.py)
 - [ ] Mailboxes, signs, fire hydrants, manholes
 - [ ] Parked cars (simple, old and new)
@@ -397,6 +399,11 @@ Built from the USER'S DRAWN PLAN (all in `tools/scenes/`, outputs in `out/`, gam
         sills, a brick chimney; wooden window frames -> painted steel; new gutters + downpipes; the path lights and the
         hip roof's fascia/gutter ring gone. Inside, door, glass, sign and openings untouched. The game still loads
         village/workshop.gltf: re-export from houses/workshop.blend if the game should get the new look
+  - [x] West Side in the game's valley (2026-12-07): `python export_valley.py west` (all 20 yards, the road file, the
+        workshop as data/models/valley/west/houses/workshop.gltf). export_house.py skips "<name> Fence Guide";
+        TREES_WITH has the 20 cottages. The workshop instance raised 0.30 m in the road file (the live terrain is higher
+        than terrain-preview; backup *_before_workshop_height_*). The old village's own workshop (village/workshop.gltf)
+        is untouched
   - [x] One more electric pole on the West Side road (2026-12-06, user: "between cottage-painted-9 and
         cottage-timber-4"): west/add_pole.py put pole-old-electric-2arm-8 by lots 12/13's front corner, a span from
         2arm-1 (the line's old end) and service drops to both cottages (lot 12's long one replaced); road file backup

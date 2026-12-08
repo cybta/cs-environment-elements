@@ -34,8 +34,16 @@ scene = bpy.context.scene
 # names), else after the scene
 root = bpy.data.objects.get(os.path.splitext(os.path.basename(bpy.data.filepath))[0]) or bpy.data.objects[scene.name]
 LEAVE_OUT = ("tree-", "bush-", "rock-")     # the user stands these in Godot (as export_env.py)
-props = [o for o in scene.objects if o.parent is None and o is not root and o.type != "CURVE"
-         and not o.name.startswith(LEAVE_OUT)]
+# Work aids that never ship: the West Side cottages' "<name> Fence Guide" ribbons (west/fence_guide.py, 2026-12-06)
+GUIDES = {o for c in bpy.data.collections if c.name.endswith(" Fence Guide") for o in c.all_objects}
+
+
+def is_prop(o):
+    return (o.parent is None and o is not root and o.type != "CURVE" and not o.name.startswith(LEAVE_OUT)
+            and o not in GUIDES)
+
+
+props = [o for o in scene.objects if is_prop(o)]
 # Yard props (user, 2026-12-01): those with far versions of their own (lod_from stand-ins: hedges, lamps, planters, paths,
 # the fire pit...) get their LOD1-3 built here, in memory, and the game's YARD_LODS / FLOWER_LODS switch them. The stand-ins
 # themselves (lod -1) stay out. A level that saves less than a tenth on the one before is left out again.
@@ -74,7 +82,7 @@ for o in props + [c for p in props for c in p.children_recursive]:
         o.hide_viewport = False
 print("YARD AUTO LODS %d props: %d -> %d triangles at their last level" % yard_auto_lods.build(
     [p for p in props if not p.name.startswith("flowers-bed-")]))
-props = [o for o in scene.objects if o.parent is None and o is not root and o.type != "CURVE" and not o.name.startswith(LEAVE_OUT)]
+props = [o for o in scene.objects if is_prop(o)]
 
 
 def tree_placements():

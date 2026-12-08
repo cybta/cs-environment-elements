@@ -13,16 +13,17 @@ CEDAR_STEM_U, CEDAR_STEM_V = 0.455, 0.02
 CEDAR_ASPECT = 1.5      # texture width / height
 
 # Sprig photos (stem at the bottom centre): file, stem U, width / height, side droop, tip droop,
-# and per LOD the card outline rows (v, u_min, u_max) that hug the foliage in the photo.
+# optional bend (fold, rise, twist) and bare-stem cut ("base": v of the first leaves, see
+# _sprig_card), and per LOD the card outline rows (v, u_min, u_max) that hug the foliage.
 SPRIGS = {
     "OAK": dict(
-        file="oak.png", stem_u=0.455, aspect=1312 / 1199, side=0.12, tip=0.10,
-        rows=([(0.0, 0.4, 0.5), (0.3, 0.06, 0.78), (0.6, 0.04, 0.98), (1.0, 0.3, 0.7)],
+        file="oak.png", stem_u=0.455, aspect=1312 / 1199, side=0.06, tip=0.5, fold=0.45, rise=0.3, twist=0.35,
+        base=0.17, rows=([(0.0, 0.4, 0.5), (0.3, 0.06, 0.78), (0.6, 0.04, 0.98), (1.0, 0.3, 0.7)],
               [(0.0, 0.3, 0.6), (0.5, 0.04, 0.98), (1.0, 0.25, 0.75)],
               [(0.0, 0.04, 0.98), (1.0, 0.04, 0.98)])),
     "MAPLE": dict(
-        file="maple.png", stem_u=0.46, aspect=1312 / 1199, side=0.12, tip=0.10,
-        rows=([(0.0, 0.4, 0.52), (0.3, 0.14, 0.84), (0.58, 0.02, 0.98), (1.0, 0.3, 0.8)],
+        file="maple.png", stem_u=0.46, aspect=1312 / 1199, side=0.06, tip=0.5, fold=0.45, rise=0.3, twist=0.35,
+        base=0.22, rows=([(0.0, 0.4, 0.52), (0.3, 0.14, 0.84), (0.58, 0.02, 0.98), (1.0, 0.3, 0.8)],
               [(0.0, 0.3, 0.62), (0.5, 0.02, 0.98), (1.0, 0.25, 0.85)],
               [(0.0, 0.02, 0.98), (1.0, 0.02, 0.98)])),
     "PINE": dict(
@@ -46,12 +47,14 @@ SPRIGS["BUSH"] = dict(
 # cards (same triangles), so its leaves come out smaller. Species without one keep the sprig.
 CLUSTER_CANOPY = 6.0        # crown width (m, after Leaf Scale) from which a tree switches
 SPRIGS["MAPLE_CLUSTER"] = dict(
-    file="maple-heavy-leaves.png", stem_u=0.44, aspect=1610 / 1545, side=0.10, tip=0.08,
+    file="maple-heavy-leaves.png", stem_u=0.44, aspect=1610 / 1545, side=0.06, tip=0.5,
+    fold=0.45, rise=0.3, twist=0.35, base=0.09,
     rows=([(0.0, 0.41, 0.47), (0.1, 0.05, 0.95), (0.35, 0.0, 1.0), (0.7, 0.03, 0.96), (1.0, 0.38, 0.74)],
           [(0.0, 0.4, 0.48), (0.4, 0.0, 1.0), (1.0, 0.3, 0.8)],
           [(0.0, 0.0, 1.0), (1.0, 0.0, 1.0)]))
 SPRIGS["OAK_CLUSTER"] = dict(
-    file="oak-heavy-leaves.png", stem_u=0.498, aspect=1499 / 1553, side=0.10, tip=0.08,
+    file="oak-heavy-leaves.png", stem_u=0.498, aspect=1499 / 1553, side=0.06, tip=0.5,
+    fold=0.45, rise=0.3, twist=0.35, base=0.085,
     rows=([(0.0, 0.45, 0.54), (0.12, 0.0, 1.0), (0.6, 0.0, 1.0), (0.85, 0.2, 0.85), (1.0, 0.36, 0.72)],
           [(0.0, 0.44, 0.55), (0.4, 0.0, 1.0), (1.0, 0.3, 0.78)],
           [(0.0, 0.0, 1.0), (1.0, 0.0, 1.0)]))
@@ -71,7 +74,7 @@ def foliage_key(species, canopy, leaf_scale=1.0):
 
 
 FLOWER_SIDES = (8, 6, 4)    # per LOD
-CARD_VERSION = 3        # bump when a card's shape changes: cards saved in older .blend files are rebuilt
+CARD_VERSION = 5        # bump when a card's shape changes: cards saved in older .blend files are rebuilt
 
 
 # ----------------------------------------------------------------------------
@@ -124,21 +127,47 @@ def _cedar_card(name, lod, cell=0):
     return _card_mesh(name, rows)
 
 
+def _from_base(rows, base):
+    """The card outline rows from height `base` up: the rows below it dropped and a first row
+    at `base`, its width read off the outline there."""
+    if base <= 0.0:
+        return rows
+    for (v0, a0, b0), (v1, a1, b1) in zip(rows, rows[1:]):
+        if v0 <= base < v1:
+            t = (base - v0) / (v1 - v0)
+            return [(base, a0 + (a1 - a0) * t, b0 + (b1 - b0) * t)] + [r for r in rows if r[0] > base]
+    return rows
+
+
 def _sprig_card(species):
     spec = SPRIGS[species]
 
     def build(name, lod, cell=0):
         """Stem at the origin, growing along +Y, drooping towards the sides and the tip.
-        `cell` picks the sprig in the texture when it is an atlas of several side by side."""
+        `cell` picks the sprig in the texture when it is an atlas of several side by side.
+        A spec with "fold" is creased along the stem (both halves sloping down, so a card seen
+        edge-on still shows one half), arches up off the stem and droops at the tip ("rise",
+        "tip") and twists a little towards the tip ("twist", radians at the tip).
+        A spec with "base" leaves out the bare stem below its first leaves: the card starts,
+        at the origin, where the leaves start, so it sits right on the 3D twig."""
         cells = spec.get("cells", 1)
+        stem_u, aspect = spec["stem_u"], spec["aspect"]
+        fold, rise, twist = spec.get("fold", 0.0), spec.get("rise", 0.0), spec.get("twist", 0.0)
+        base = spec.get("base", 0.0)
         rows = []
-        for v, u0, u1 in spec["rows"][lod]:
+        for v, u0, u1 in _from_base(spec["rows"][lod], base):
+            y = v - base
+            t = y / (1.0 - base)                # 0 at the stem, 1 at the tip
+            # With a fold, the middle column sits on the stem so the crease follows it.
+            mid = min(max(stem_u, u0 + 0.1 * (u1 - u0)), u1 - 0.1 * (u1 - u0)) if fold else (u0 + u1) / 2
+            spin = twist * t
             row = []
-            for c in range(3):
-                u = u0 + (u1 - u0) * c / 2
-                x = (u - spec["stem_u"]) * spec["aspect"]
-                z = -spec["side"] * ((u - spec["stem_u"]) / 0.5) ** 2 - spec["tip"] * v * v
-                row.append(((x, v, z), ((u + cell) / cells, v)))
+            for u in (u0, mid, u1):
+                x = (u - stem_u) * aspect
+                z = (-spec["side"] * ((u - stem_u) / 0.5) ** 2 - fold * abs(x)
+                     + rise * t - spec["tip"] * t * t)
+                x, z = x * math.cos(spin) - z * math.sin(spin), x * math.sin(spin) + z * math.cos(spin)
+                row.append(((x, y, z), ((u + cell) / cells, v)))
             rows.append(row)
         return _card_mesh(name, rows)
     return build

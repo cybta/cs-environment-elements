@@ -597,3 +597,15 @@ import the trees in Godot". `east_trees_shared.py -- <East Side>/houses <East Si
 every treegen tree is replaced by a copy of its tree_library variant (pick as the export: same key, scale, turn), tagged `tree_lib`; the
 variants' own source trees are kept and tagged. `export_house.py` ships a tagged tree with its own matrix; `export_valley.TREES_WITH`
 now also has east-house-7..17. A new tree: give it treegen (species) and leave it untagged (export picks), or rerun east_trees_shared.py.
+
+## Street lamps along the streets (2026-12-07)
+
+User: "no street lamps at all after the shops parking space". `east_street_lamps.py` (run on "East Side Road and env.blend"; backup
+`backups/East Side Road and env_before_street_lamps_2026-12-07.blend`; a rerun replaces the collection "ES Street Lamps" under "East Side")
+puts the bridge's single-arm lamp (Props > Street Lamps > New) along road-curve-main / -loop / -link: one every 30 m, sides alternating,
+0.5 m behind the kerb on the raised sidewalk, arm over the road. Ray-cast on the road-*-raster meshes: the sidewalk must be there under the
+pole and 1.2 m either side (no gate / door / driveway cut, no parking slab), no junction asphalt within 9 m along the centre line, no crosswalk
+within 4 m, nothing else standing there (one spot skipped for an oak's card), 16 m from every other lamp (the parking's double lamps too); a
+spot slides up to 7 m, then the other side. Result: 16 lamps lamp-new-street-east-1..16; every point of the streets is within ~22 m of a lamp
+except the loop's two short ends. Exported (export_env.py) the same day. In the game, StreetLights (scripts/world/street_lights.gd) gives every
+street lamp head a night light.

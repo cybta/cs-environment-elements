@@ -30,7 +30,7 @@ import math
 import bpy
 
 GROUP_NAME = "TreeGen_Tree"
-VERSION = 10
+VERSION = 13
 
 BASE_LEAF_FRACTION = 0.7          # share of foliage anchors used at natural quality
 LOD_SIDES = (1.0, 0.6, 0.4)       # tube sides multiplier per LOD
@@ -144,6 +144,7 @@ def _interface(group):
     add("Leaf Trim", "NodeSocketFloat", 1.0, 0.001, 1.0).description = \
         "Cut to the foliage's share, used only when the bark alone cannot get under the budget"
     add("Leaf Scale", "NodeSocketFloat", 1.0, 0.0)
+    add("Cards On Twigs", "NodeSocketBool", False).description =         "Each card's stem point sits on the bark: snapped onto the (simplified) branches, and "         "a card the budget enlarges grows out from it. Off: enlarged cards grow about their "         "middle, keeping the crown outline"
     add("Segment Length", "NodeSocketFloat", 0.35, 0.01)
     add("Trunk Sides", "NodeSocketInt", 12, 3, 32)
     add("Bark V Scale", "NodeSocketFloat", 0.25, 0.0)
@@ -285,15 +286,14 @@ def _build(group):
     branch_keep = b.clamp(b.math("DIVIDE", bark_ratio, PRUNE_BELOW), 0.0, 1.0)
 
     # ---- 4. Bark tubes ------------------------------------------------------
-    bark_parts = []
+    bark_parts, wood_curves = [], []
     for index in range(3):
         source = group_curves[index]
         if index == 2:
-            # Each branch gets a removal order: twigs (upper half) go before secondary
-            # branches (lower half), in a random order within each.
-            random = b.node("FunctionNodeRandomValue", "Branch Order", data_type="FLOAT")
-            order = b.math("ADD", b.math("MULTIPLY", next(o for o in random.outputs if o.enabled), 0.5),
-                           b.math("MULTIPLY", b.math("GREATER_THAN", level, 2.5), 0.5))
+            # Each branch has a removal order ("cut", see Skeleton.branch): twigs (upper half)
+            # go before secondary branches (lower half). The leaves know their branch's cut and
+            # move off it when it goes (section 5).
+            order = b.named("cut", "FLOAT")
             prune = b.node("GeometryNodeDeleteGeometry", "Prune Twigs", domain="CURVE")
             b.links.new(source, prune.inputs["Geometry"])
             b.links.new(b.math("MAXIMUM",
@@ -313,6 +313,7 @@ def _build(group):
             resample.inputs["Mode"].default_value = "Length"
         b.links.new(source, resample.inputs["Curve"])
         b.links.new(segment, resample.inputs["Length"])
+        wood_curves.append(resample.outputs["Curve"])
 
         sides = b.clamp(
             b.math("ROUND", b.math("MULTIPLY", b.math("MULTIPLY", natural_sides[index], bark_quality),
@@ -378,18 +379,44 @@ def _build(group):
     b.links.new(b.named("lscale", "FLOAT_VECTOR"), scale_vector.inputs[0])
     b.links.new(lod_scale.outputs["Vector"], scale_vector.inputs[1])
 
+    # A card whose twig the budget removed moves to where the twig grew from; if the twig's
+    # parent branch went too, to where that one grew from. It stays on real wood.
+    anchored = leaf_points
+    for cut, root, label in (("cut", "root", "Off Pruned Twig"), ("cut2", "root2", "Off Pruned Branch")):
+        move = b.node("GeometryNodeSetPosition", label)
+        b.links.new(anchored, move.inputs["Geometry"])
+        b.links.new(b.math("GREATER_THAN", b.named(cut, "FLOAT"), branch_keep), move.inputs["Selection"])
+        b.links.new(b.named(root, "FLOAT_VECTOR"), move.inputs["Position"])
+        anchored = move.outputs["Geometry"]
+    # Then onto the branches as the bark actually builds them: a simplified twig runs straight
+    # where the skeleton zigzags, and its cards would hang beside it.
+    join_wood = b.node("GeometryNodeJoinGeometry", "Join Wood Curves")
+    for curves in reversed(wood_curves):
+        b.links.new(curves, join_wood.inputs[0])
+    wood = b.node("GeometryNodeCurveToMesh", "Wood Lines")
+    b.links.new(join_wood.outputs[0], wood.inputs["Curve"])
+    nearest = b.node("GeometryNodeProximity", "Nearest Wood", target_element="EDGES")
+    b.links.new(wood.outputs["Mesh"], nearest.inputs[0])
+    snap = b.node("GeometryNodeSetPosition", "Snap To Wood")
+    b.links.new(anchored, snap.inputs["Geometry"])
+    b.links.new(b.math("MINIMUM", gin["Cards On Twigs"], nearest.outputs["Is Valid"]), snap.inputs["Selection"])
+    b.links.new(nearest.outputs["Position"], snap.inputs["Position"])
+    anchored = snap.outputs["Geometry"]
+
     instance = b.node("GeometryNodeInstanceOnPoints", "Foliage Instances")
-    b.links.new(leaf_points, instance.inputs["Points"])
+    b.links.new(anchored, instance.inputs["Points"])
     b.links.new(keep, instance.inputs["Selection"])
     b.links.new(card, instance.inputs["Instance"])
     instance.inputs["Pick Instance"].default_value = True
     b.links.new(b.named("variant", "INT"), instance.inputs["Instance Index"])
     b.links.new(rotation.outputs[0], instance.inputs["Rotation"])
     b.links.new(scale_vector.outputs["Vector"], instance.inputs["Scale"])
-    # Enlarged cards grow about their middle, not out of the crown from their stem.
+    # Enlarged cards grow about their middle, not out of the crown from their stem; with
+    # Cards On Twigs (oak, maple) they grow out from the stem point, which stays on its twig.
     recentre = b.node("ShaderNodeCombineXYZ", "Recentre Grown Card")
     b.put(recentre.inputs["Y"],
-          b.math("MULTIPLY", b.math("SUBTRACT", b.math("DIVIDE", 1.0, card_grow), 1.0), 0.5))
+          b.math("MULTIPLY", b.math("SUBTRACT", b.math("DIVIDE", 1.0, card_grow), 1.0),
+                 b.math("MULTIPLY", b.math("SUBTRACT", 1.0, gin["Cards On Twigs"]), 0.5)))
     shift = b.node("GeometryNodeTranslateInstances")
     b.links.new(instance.outputs["Instances"], shift.inputs["Instances"])
     b.links.new(recentre.outputs["Vector"], shift.inputs["Translation"])
