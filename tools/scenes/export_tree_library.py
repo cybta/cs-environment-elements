@@ -1,4 +1,4 @@
-"""Builds the shared yard-tree variants of tree_library.VARIANTS that live in the opened villa file (export_valley.py
+"""Builds the shared yard-tree variants of tree_library.VARIANTS that live in the opened file (a villa, or Trees/tree-library) (export_valley.py
 "trees" runs it once per source file):
 
     blender -b --factory-startup "<villa>.blend" --python export_tree_library.py
@@ -39,7 +39,7 @@ for mat in bpy.data.materials:            # glTF has no bump: the exporter would
         if src:
             links.new(src[0].from_socket, to)
 for variant, (src, tree) in sorted(L.VARIANTS.items()):
-    if src != villa:
+    if src.split("/")[-1] != villa:      # a villa name, or a path under the valley folder (tree_library.source_blend)
         continue
     t = bpy.data.objects[tree]
     t.hide_viewport = False

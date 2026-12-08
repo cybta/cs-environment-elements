@@ -26,8 +26,7 @@ sys.path.insert(0, HERE)
 import east_house7_declutter  # noqa: E402,F401  (registers the add-on: treegen settings)
 import tree_library            # noqa: E402
 
-VILLAS = os.path.join(os.environ.get("CS_VALLEY", r"C:/cybta/carpentry simulator/ref/3D Models/houses/valey"),
-                      "East Side", "Villas")
+VALLEY = os.environ.get("CS_VALLEY", r"C:/cybta/carpentry simulator/ref/3D Models/houses/valey")
 SOURCE = {(src, tree): variant for variant, (src, tree) in tree_library.VARIANTS.items()}
 
 
@@ -42,7 +41,7 @@ def templates(name):
             for variant, tree in items:
                 out[variant] = bpy.data.objects[tree].copy()
             continue
-        with bpy.data.libraries.load(os.path.join(VILLAS, src + ".blend"), link=False) as (data_from, data_to):
+        with bpy.data.libraries.load(tree_library.source_blend(VALLEY, src), link=False) as (data_from, data_to):
             data_to.objects = [tree for _v, tree in items]
         for (variant, _tree), ob in zip(items, data_to.objects):
             out[variant] = ob

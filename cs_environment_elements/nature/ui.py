@@ -10,7 +10,7 @@ from ..core import ui as cs_ui
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty,
                        StringProperty)
 
-from . import core, impostor
+from . import core, impostor, wind
 from .species import SPECIES, TREE_BUDGET, budget, start_values
 
 
@@ -332,6 +332,7 @@ class TREEGEN_PT_panel(bpy.types.Panel):
         else:
             self.draw_tree(layout, settings, tree)
         self.draw_output(layout, settings, scene_settings, tree)
+        wind.draw(layout, context)
 
     def draw_bush(self, layout, settings):
         box = layout.box()

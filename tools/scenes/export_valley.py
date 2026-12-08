@@ -75,7 +75,7 @@ def trees():
     if os.path.exists(tree_library.LIB_JSON):
         os.remove(tree_library.LIB_JSON)     # rebuilt from scratch: no variant left over
     for src in sorted({s for s, _t in tree_library.VARIANTS.values()}):
-        ok &= run(os.path.join(VALLEY, "East Side", "Villas", src + ".blend"), "export_tree_library.py", [], "trees from " + src, written)
+        ok &= run(tree_library.source_blend(VALLEY, src), "export_tree_library.py", [], "trees from " + src, written)
     print("DONE" if ok else "DONE WITH ERRORS")
 
 

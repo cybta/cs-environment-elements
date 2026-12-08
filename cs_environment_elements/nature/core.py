@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import bpy
 
 from ..core import naming
-from . import assets, impostor, nodes, species
+from . import assets, impostor, nodes, species, wind
 
 MODIFIER = "TreeGen"
 LEAVES_MODIFIER = "Leaves"      # first in the stack, so its eye in the outliner shows / hides the leaves
@@ -115,6 +115,7 @@ def sync_modifier(obj, lod=None, realize=False, trim=None, leaf_trim=None):
                         (mod, {"Bark": True, "Leaves": False, "Realize": realize})):
         for name, value in list(values.items()) + list(own.items()):
             target[ids[name]] = value
+    wind.attach(obj)                # the wind preview stays last in the stack (if the scene previews it)
     obj.update_tag()
 
 
@@ -169,7 +170,7 @@ def solve_budget(obj, context):
     sits inside the tree's Min..Max budget, then count LOD 1 and 2. The bark takes the
     correction; foliage is only cut when the bark is at its minimum and still over."""
     sync_modifier(obj)              # makes sure both modifiers exist before leaves_shown looks
-    with leaves_shown(obj):
+    with leaves_shown(obj), wind.paused(obj):
         _solve_budget(obj, context)
 
 
@@ -251,7 +252,7 @@ def lod_meshes(obj, context, base_name):
     depsgraph = context.evaluated_depsgraph_get()
     meshes = []
     try:
-        with leaves_shown(obj):
+        with leaves_shown(obj), wind.paused(obj):
             meshes += _lod_meshes(obj, depsgraph, base_name)
     finally:
         sync_modifier(obj)
