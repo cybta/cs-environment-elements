@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import bpy
 
 from ..core import naming
-from . import assets, impostor, nodes, species, wind
+from . import assets, impostor, nodes, rig, species, wind
 
 MODIFIER = "TreeGen"
 LEAVES_MODIFIER = "Leaves"      # first in the stack, so its eye in the outliner shows / hides the leaves
@@ -92,6 +92,7 @@ def sync_modifier(obj, lod=None, realize=False, trim=None, leaf_trim=None):
     leaves = _nodes_modifier(obj, LEAVES_MODIFIER, group)
     mod = _nodes_modifier(obj, MODIFIER, group)
     _leaves_first(obj, leaves, mod)
+    rig.keep_first(obj)
     cards = assets.card_collections(assets.foliage_key(s.species, s.canopy, s.leaf_scale))
     values = {
         "LOD": int(s.preview_lod) if lod is None else lod,
@@ -220,6 +221,7 @@ def regrow(obj, context):
     obj.data = species.build_mesh(obj.name, s.species, _params(s))
     if old is not None and old.users == 0:
         bpy.data.meshes.remove(old)
+    rig.build(obj, context)             # shape splines (the cedar's); edits carry over when they still fit
     solve_budget(obj, context)
 
 
@@ -233,6 +235,7 @@ def create_tree(context, values, location):
         for key, value in values.items():
             setattr(obj.treegen, key, value)
         obj.treegen.is_tree = True
+    rig.build(obj, context)
     solve_budget(obj, context)
     return obj
 

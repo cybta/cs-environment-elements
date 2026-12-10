@@ -10,8 +10,8 @@ from ..core import ui as cs_ui
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty,
                        StringProperty)
 
-from . import core, impostor, wind
-from .species import SPECIES, TREE_BUDGET, budget, start_values
+from . import core, impostor, rig, wind
+from .species import SPECIES, budget, start_values
 
 
 # ----------------------------------------------------------------------------
@@ -157,10 +157,10 @@ class TreeGenSettings(bpy.types.PropertyGroup):
 
     tri_min: IntProperty(
         name="Min", description="Lowest acceptable LOD 0 triangle count",
-        default=TREE_BUDGET[0], min=0, soft_max=200000, update=_on_budget)
+        default=budget("CEDAR", False)[0], min=0, soft_max=200000, update=_on_budget)
     tri_max: IntProperty(
         name="Max", description="Highest acceptable LOD 0 triangle count",
-        default=TREE_BUDGET[1], min=0, soft_max=200000, update=_on_budget)
+        default=budget("CEDAR", False)[1], min=0, soft_max=200000, update=_on_budget)
 
     # Export settings (only the scene's copy is used).
     export_dir: StringProperty(
@@ -242,6 +242,43 @@ class TREEGEN_OT_random_seed(bpy.types.Operator):
     def execute(self, context):
         settings, _ = active_settings(context)
         settings.seed = random.randrange(1, 1000000)
+        return {"FINISHED"}
+
+
+class TREEGEN_OT_splines_show(bpy.types.Operator):
+    bl_idname = "treegen.splines_show"
+    bl_label = "Show Shape Splines"
+    bl_description = "Show or hide the shape splines of the selected trees"
+    bl_options = {"REGISTER", "UNDO"}
+
+    show: BoolProperty(default=True)
+
+    @classmethod
+    def poll(cls, context):
+        return any(rig.has_rig(obj) for obj in selected_trees(context))
+
+    def execute(self, context):
+        for obj in selected_trees(context):
+            rig.show(obj, self.show)
+        return {"FINISHED"}
+
+
+class TREEGEN_OT_splines_reset(bpy.types.Operator):
+    bl_idname = "treegen.splines_reset"
+    bl_label = "Reset Shape"
+    bl_description = "Put the shape splines of the selected trees back where they grew, undoing every bend"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return any(rig.has_rig(obj) for obj in selected_trees(context))
+
+    def execute(self, context):
+        trees = [obj for obj in selected_trees(context) if rig.has_rig(obj)]
+        for obj in trees:
+            rig.build(obj, context, keep_edits=False)
+            obj.select_set(True)
+        self.report({"INFO"}, "Reset the shape of %d tree(s)" % len(trees))
         return {"FINISHED"}
 
 
@@ -385,11 +422,28 @@ class TREEGEN_PT_panel(bpy.types.Panel):
         col.prop(settings, "gnarl")
         col.prop(settings, "limb_droop")
         col.prop(settings, "flare")
-        if tree is not None:
+        if tree is not None and rig.has_rig(tree):
+            self.draw_splines(layout, tree)
+        elif tree is not None:
             hint = box.column(align=True)
             hint.scale_y = 0.8
             hint.label(text="Edit Mode moves the skeleton by hand.", icon="INFO")
             hint.label(text="Sliders above regrow it and drop those edits.", icon="BLANK1")
+
+    def draw_splines(self, layout, tree):
+        box = layout.box()
+        box.label(text="Shape Splines (%d)" % len(rig.splines(tree)), icon="CURVE_DATA")
+        shown = any(not guide.hide_get() for guide in rig.splines(tree))
+        row = box.row(align=True)
+        row.operator("treegen.splines_show", text="Hide" if shown else "Show",
+                     icon="HIDE_OFF" if shown else "HIDE_ON").show = not shown
+        row.operator("treegen.splines_reset", icon="LOOP_BACK")
+        hint = box.column(align=True)
+        hint.scale_y = 0.8
+        hint.label(text="Click a spline, Tab, and move its points", icon="INFO")
+        hint.label(text="to bend the trunk or a limb.", icon="BLANK1")
+        hint.label(text="Regrowing keeps the bends while the", icon="BLANK1")
+        hint.label(text="splines stay the same (e.g. a new seed).", icon="BLANK1")
 
     def draw_output(self, layout, settings, scene_settings, tree):
         box = layout.box()
@@ -428,7 +482,8 @@ class TREEGEN_PT_panel(bpy.types.Panel):
         box.operator("treegen.bake_lods", icon="MESH_DATA")
 
 
-CLASSES = (TreeGenSettings, TREEGEN_OT_generate, TREEGEN_OT_random_seed, TREEGEN_OT_export,
+CLASSES = (TreeGenSettings, TREEGEN_OT_generate, TREEGEN_OT_random_seed, TREEGEN_OT_splines_show,
+           TREEGEN_OT_splines_reset, TREEGEN_OT_export,
            TREEGEN_OT_bake, TREEGEN_PT_panel)
 
 

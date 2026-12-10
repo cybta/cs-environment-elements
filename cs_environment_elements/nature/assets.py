@@ -8,9 +8,13 @@ import numpy as np
 
 TEXTURE_DIR = os.path.join(os.path.dirname(__file__), "textures")
 
-# Where the stem base sits in the cedar texture (UV space).
-CEDAR_STEM_U, CEDAR_STEM_V = 0.455, 0.02
-CEDAR_ASPECT = 1.5      # texture width / height
+# The cedar spray (cedar-spray.png, from a ChatGPT reference tree, user 2026-12-10; the ref/tree-gen folder is in git history): one frond,
+# stem up the middle. Where its stem base sits (UV), and the card outline rows (v, u_min, u_max) per LOD.
+CEDAR_FILE = "cedar-spray.png"
+CEDAR_STEM_U, CEDAR_STEM_V = 0.49, 0.03
+CEDAR_ROWS = ([(0.03, 0.40, 0.58), (0.55, 0.05, 0.94), (1.0, 0.30, 0.70)],
+              [(0.03, 0.22, 0.76), (1.0, 0.06, 0.93)],
+              [(0.03, 0.12, 0.86), (1.0, 0.06, 0.93)])
 
 # Sprig photos (stem at the bottom centre): file, stem U, width / height, side droop, tip droop,
 # optional bend (fold, rise, twist) and bare-stem cut ("base": v of the first leaves, see
@@ -74,7 +78,7 @@ def foliage_key(species, canopy, leaf_scale=1.0):
 
 
 FLOWER_SIDES = (8, 6, 4)    # per LOD
-CARD_VERSION = 5        # bump when a card's shape changes: cards saved in older .blend files are rebuilt
+CARD_VERSION = 6        # bump when a card's shape changes: cards saved in older .blend files are rebuilt
 
 
 # ----------------------------------------------------------------------------
@@ -105,25 +109,13 @@ def _card_mesh(name, rows):
 
 
 def _cedar_card(name, lod, cell=0):
-    """A flat spray lying in XY, stem at the origin, growing along +Y, slightly domed.
-    The outline follows the foliage in the texture to limit overdraw."""
-    # (v, u_min, u_max) per row, and vertices per row
-    if lod == 0:
-        spans, columns = [(0.0, 0.38, 0.54), (0.33, 0.05, 0.98), (0.66, 0.0, 1.0), (1.0, 0.2, 0.96)], 4
-    elif lod == 1:
-        spans, columns = [(0.0, 0.3, 0.62), (0.45, 0.0, 1.0), (1.0, 0.12, 0.97)], 3
-    else:
-        spans, columns = [(0.0, 0.0, 1.0), (1.0, 0.0, 1.0)], 3
+    """An arched spray, stem at the origin, growing along +Y: it rises off the arm and droops
+    at the tip (the reference tree's card), two triangles per row of the outline."""
     rows = []
-    for v, u0, u1 in spans:
-        row = []
-        for c in range(columns):
-            u = u0 + (u1 - u0) * c / (columns - 1)
-            x = (u - CEDAR_STEM_U) * CEDAR_ASPECT
-            y = v - CEDAR_STEM_V
-            z = -0.10 * ((u - CEDAR_STEM_U) / 0.5) ** 2 - 0.07 * v * v
-            row.append(((x, y, z), (u, v)))
-        rows.append(row)
+    for v, u0, u1 in CEDAR_ROWS[lod]:
+        t = (v - CEDAR_STEM_V) / (1.0 - CEDAR_STEM_V)          # 0 at the stem, 1 at the tip
+        z = (0.18 * math.sin(math.pi * t) - 0.24 * t * t) if lod < 2 else -0.08 * t
+        rows.append([(((u - CEDAR_STEM_U), v - CEDAR_STEM_V, z), (u, v)) for u in (u0, u1)])
     return _card_mesh(name, rows)
 
 
@@ -293,9 +285,8 @@ def texture_images(species):
 
 
 def leaf_image(species):
-    # The cedar photo with its painted stem and twigs keyed out (tools/make_cedar_no_stems.py):
-    # the 3D branches show through instead. Lebanese-Cedar.png is the untouched original.
-    return _photo_image(SPRIGS[species]["file"] if species in SPRIGS else "Lebanese-Cedar-no-stems.png")
+    # The cedar's single spray. (Lebanese-Cedar-no-stems.png, the older whole-branch photo, is no longer used.)
+    return _photo_image(SPRIGS[species]["file"] if species in SPRIGS else CEDAR_FILE)
 
 
 # ----------------------------------------------------------------------------
@@ -332,7 +323,7 @@ def leaf_material(species):
     if hasattr(mat, "blend_method"):
         mat.blend_method = "CLIP"
         mat.alpha_threshold = 0.5
-    bsdf.inputs["Roughness"].default_value = 0.7
+    bsdf.inputs["Roughness"].default_value = 0.92 if species == "CEDAR" else 0.7   # cedar: the reference's matte spray
 
     uv = nodes.new("ShaderNodeAttribute")
     uv.attribute_name = "UVMap"

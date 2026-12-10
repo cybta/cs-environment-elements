@@ -1,5 +1,10 @@
-"""The branch skeleton the growers fill in, and its conversion to a mesh datablock."""
+"""The branch skeleton the growers fill in, and its conversion to a mesh datablock.
 
+A grower may also lay down shape guides (Skeleton.guide): editable polylines along the trunk and main limbs. Every
+point and leaf card is bound to a place on one of them (`bind`), and rig.py turns them into an armature driven by
+spline curves, so the finished tree can be bent by moving the spline points (see rig.py)."""
+
+import json
 import math
 import random
 
@@ -8,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector, noise
 
 GOLDEN_ANGLE = 2.39996
+HELPER = 0.5            # metres from a leaf to its rotation helper points (see to_mesh)
 UP = np.array([0.0, 0.0, 1.0])
 
 
@@ -65,22 +71,63 @@ class Skeleton:
         self.points, self.radius, self.level, self.length, self.edges = [], [], [], [], []
         self.leaf_pos, self.leaf_rot, self.leaf_scale, self.leaf_rank = [], [], [], []
         self.leaf_card, self.leaf_twig = [], []
-        # Per branch: (first point, budget cut, parent branch or -1); per point: its branch's cut.
+        # Per branch: (first point, budget cut, parent branch or -1, first point's index);
+        # per point: its branch's cut.
         self.branches, self.cut = [], []
+        # Shape guides: (name, points, parent binding or None). Per point / leaf: (guide, u) or None.
+        self.guides, self.bind, self.leaf_bind, self.leaf_axes = [], [], [], []
 
-    def branch(self, points, radii, level, parent=-1):
-        """Add a branch; returns its index, for the leaves on it and the branches off it.
-        `parent` is the branch it grows from, if its leaves should follow it (see leaf)."""
+    # ------------------------------------------------------------------ guides
+    def guide(self, name, points, parent=None):
+        """Add a shape guide along `points` (one bone per segment). `parent`: a binding, e.g.
+        ("pin", guide, point), saying which bone of another guide it hangs from. Returns its index."""
         if self.warp is not None:
             points = [self.warp.point(q) for q in points]
+        self.guides.append((name, [tuple(float(c) for c in q) for q in points], None))
+        index = len(self.guides) - 1
+        if parent is not None:
+            self.guides[index] = (name, self.guides[index][1], self._binding(parent, points[0]))
+        return index
+
+    def project(self, g, p):
+        """Where `p` (warped) lies along guide g: segment index + fraction, 0..segments."""
+        pts = np.asarray(self.guides[g][1])
+        a, b = pts[:-1], pts[1:]
+        ab = b - a
+        t = np.clip(np.einsum("ij,ij->i", np.asarray(p) - a, ab) / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-12),
+                    0.0, 1.0)
+        dist = np.linalg.norm(a + ab * t[:, None] - np.asarray(p), axis=1)
+        k = int(np.argmin(dist))
+        return k + float(t[k])
+
+    def _binding(self, bind, p):
+        """bind: None, a guide index (follow it: bound where p projects), or ("pin", guide, q):
+        bound where the unwarped point q projects, whatever p is."""
+        if bind is None:
+            return None
+        if isinstance(bind, int):
+            return (bind, self.project(bind, p))
+        _, g, q = bind
+        if self.warp is not None:
+            q = self.warp.point(np.asarray(q, float))
+        return (g, self.project(g, q))
+
+    def branch(self, points, radii, level, parent=-1, bind=None):
+        """Add a branch; returns its index, for the leaves on it and the branches off it.
+        `parent` is the branch it grows from, if its leaves should follow it (see leaf).
+        `bind`: the shape guide it follows (see _binding), or a list of those, one per point."""
+        if self.warp is not None:
+            points = [self.warp.point(q) for q in points]
+        binds = bind if isinstance(bind, list) else [bind] * len(points)
+        self.bind += [self._binding(b, q) for b, q in zip(binds, points)]
         index = len(self.branches)
         # When the triangle budget is tight, the bark node tree removes branches whose cut is
         # above its keep value: twigs (level 3, cut 0.5..1) go before secondary branches
         # (level 2, 0..0.5), in an evenly spread order; trunk and limbs (-1) always stay.
         order = (index * 0.7548776662 + 0.31) % 1.0
         cut = 0.5 * order + (0.5 if level >= 3 else 0.0) if level >= 2 else -1.0
-        self.branches.append((tuple(float(c) for c in points[0]), cut, parent))
         base = len(self.points)
+        self.branches.append((tuple(float(c) for c in points[0]), cut, parent, base))
         travelled = 0.0
         for i, (p, r) in enumerate(zip(points, radii)):
             if i:
@@ -94,15 +141,16 @@ class Skeleton:
         return index
 
     def leaf(self, position, direction, scale, roll=0.0, rank=None, up=(0.0, 0.0, 1.0), variant=0,
-             twig=-1):
+             twig=-1, bind=None):
         """Add a foliage card. The card's +Y points along `direction`, +Z is its top side.
         `variant` picks one of the species' cards, unless the species mixes them (leaf_variants).
         `twig`: the branch the card hangs on. If the budget removes that branch, the card moves
         to where it grew from (or where its parent grew from, if that went too), so it never
-        hangs in the air."""
+        hangs in the air. `bind`: the shape guide it follows (see _binding)."""
         if self.warp is not None:
             direction = self.warp.direction(position, direction)
             position = self.warp.point(position)
+        self.leaf_bind.append(self._binding(bind, position))
         y = Vector(direction).normalized()
         x = y.cross(Vector(up))
         if x.length < 1e-4:
@@ -113,6 +161,7 @@ class Skeleton:
             q = Quaternion(y, roll)
             x, z = q @ x, q @ z
         euler = Matrix((x, y, z)).transposed().to_euler("XYZ")
+        self.leaf_axes.append((tuple(y), tuple(z)))
         if rank is None:
             # Low-discrepancy sequence: any density threshold keeps an evenly spread subset.
             rank = (len(self.leaf_pos) * 0.6180339887) % 1.0
@@ -143,16 +192,29 @@ class Skeleton:
         """A mesh datablock with the attributes nodes.py expects."""
         sk = self
         n_branch, n_leaf = len(sk.points), len(sk.leaf_pos)
-        total = n_branch + n_leaf
+        # With shape guides, each leaf gets two loose helper points (its card's +Y and +Z ends)
+        # after the leaves: the armature moves them with it, and the node group turns the card to match.
+        helpers = []
+        if sk.guides:
+            for position, (y, z) in zip(sk.leaf_pos, sk.leaf_axes):
+                helpers.append(tuple(p + HELPER * c for p, c in zip(position, y)))
+            for position, (y, z) in zip(sk.leaf_pos, sk.leaf_axes):
+                helpers.append(tuple(p + HELPER * c for p, c in zip(position, z)))
+        n_extra = len(helpers)
+        total = n_branch + n_leaf + n_extra
 
         mesh = bpy.data.meshes.new(name)
         mesh.vertices.add(total)
         mesh.edges.add(len(sk.edges))
-        mesh.vertices.foreach_set("co", np.array(sk.points + sk.leaf_pos, np.float32).ravel())
+        mesh.vertices.foreach_set("co", np.array(sk.points + sk.leaf_pos + helpers, np.float32).ravel())
         if sk.edges:
             mesh.edges.foreach_set("vertices", np.array(sk.edges, np.int32).ravel())
 
         def attribute(attr_name, data_type, values, field="value"):
+            values = np.asarray(values)
+            if n_extra:                                 # the helper points: zeros
+                width = len(values) // (n_branch + n_leaf)
+                values = np.concatenate([values, np.zeros(n_extra * width, values.dtype)])
             mesh.attributes.new(attr_name, data_type, "POINT").data.foreach_set(field, values)
 
         attribute("radius", "FLOAT", np.array(sk.radius + [0.0] * n_leaf, np.float32))
@@ -167,17 +229,41 @@ class Skeleton:
         # Where each card goes if the budget removes its twig (cut / root) or the twig's parent
         # branch too (cut2 / root2). Branch points carry their own cut.
         cut, root, cut2, root2 = [], [], [], []
+        root_i, root2_i = [], []
         for position, twig in zip(sk.leaf_pos, sk.leaf_twig):
-            first, own, parent = sk.branches[twig] if twig >= 0 else (position, -1.0, -1)
-            up_first, up_cut, _ = sk.branches[parent] if parent >= 0 else (first, -1.0, -1)
+            first, own, parent, first_i = sk.branches[twig] if twig >= 0 else (position, -1.0, -1, -1)
+            up_first, up_cut, _, up_i = sk.branches[parent] if parent >= 0 else (first, -1.0, -1, first_i)
             cut.append(own)
             root.append(first)
             cut2.append(up_cut)
             root2.append(up_first)
+            root_i.append(first_i)
+            root2_i.append(up_i)
         attribute("cut", "FLOAT", np.array(sk.cut + cut, np.float32))
         attribute("cut2", "FLOAT", np.array([-1.0] * n_branch + cut2, np.float32))
         attribute("root", "FLOAT_VECTOR", np.array(zeros + root, np.float32).ravel(), "vector")
         attribute("root2", "FLOAT_VECTOR", np.array(zeros + root2, np.float32).ravel(), "vector")
         attribute("lscale", "FLOAT_VECTOR", np.array(zeros + sk.leaf_scale, np.float32).ravel(), "vector")
+        if sk.guides:
+            sk._guide_attributes(mesh, attribute, n_branch, n_leaf, root_i, root2_i)
         mesh.update()
         return mesh
+
+    def _guide_attributes(self, mesh, attribute, n_branch, n_leaf, root_i, root2_i):
+        """Bindings to the shape guides (rig.py makes the bone weights from them), the helper
+        points of each leaf (aim_i, up_i) and the points the pruned cards move to (root_i, root2_i),
+        which the node group reads back after the armature has moved them. Helpers keep their leaf's binding."""
+        binds = self.bind + self.leaf_bind + self.leaf_bind + self.leaf_bind
+        g = np.array([b[0] if b else -1 for b in binds], np.int32)
+        u = np.array([b[1] if b else 0.0 for b in binds], np.float32)
+        mesh.attributes.new("bind_g", "INT", "POINT").data.foreach_set("value", g)
+        mesh.attributes.new("bind_u", "FLOAT", "POINT").data.foreach_set("value", u)
+        first = n_branch + n_leaf
+        leaves = np.arange(n_leaf, dtype=np.int32)
+        none = np.full(n_branch, -1, np.int32)
+        attribute("aim_i", "INT", np.concatenate([none, first + leaves]))
+        attribute("up_i", "INT", np.concatenate([none, first + n_leaf + leaves]))
+        attribute("root_i", "INT", np.concatenate([none, np.array(root_i, np.int32)]))
+        attribute("root2_i", "INT", np.concatenate([none, np.array(root2_i, np.int32)]))
+        mesh["cs_guides"] = json.dumps([dict(name=name, points=points, parent=parent)
+                                        for name, points, parent in self.guides])

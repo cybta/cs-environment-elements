@@ -6,7 +6,8 @@ import random
 import numpy as np
 
 from .bushes import grow_bush
-from .skeleton import GOLDEN_ANGLE, UP, Skeleton, Warp, horizontal, lerp, rot_z, smooth_joint
+from .cedar import grow_cedar
+from .skeleton import GOLDEN_ANGLE, UP, Skeleton, Warp, horizontal, lerp, rot_z
 
 # LOD 0 triangle budgets (min, max). Trees are ordinary by default; ticking Hero Tree in the
 # panel gives a tree the hero budget. A species with its own "tri_min"/"tri_max" keeps those;
@@ -51,7 +52,10 @@ SPECIES = {
         description="Thick trunk, wide flat limbs, layered cloud-shaped foliage pads",
         height=30.0, bole=4.5, canopy=38.0, trunk_radius=3.5,
         twist=math.radians(300.0), lean=math.radians(20.0), lean_dir=math.radians(105.0),
-        sides=12, segment=0.03, bark_v=0.8, bark_u=5),
+        sides=12, segment=0.03, bark_v=0.8, bark_u=5,
+        # Always a hero (user, 2026-12-10): a 20-30 m landmark taking the room of 3-4 other trees, so it
+        # gets the rich budget for its dense spray pads (cedar.py) even with Hero Tree unticked.
+        tree_budget=HERO_BUDGET),
     "PINE": dict(
         label="Pine",
         description="Straight trunk with conical tiers of drooping needle boughs",
@@ -88,229 +92,6 @@ SPECIES["MAPLE_AUTUMN"] = dict(
 SPECIES["MAPLE_RED"] = dict(
     SPECIES["MAPLE"], label="Red Maple", mix=(0.0, 0.22, 0.78),
     description="Maple in full autumn red, with a few pale patches")
-
-
-# ----------------------------------------------------------------------------
-# Lebanese Cedar
-# ----------------------------------------------------------------------------
-def grow_cedar(p, rng):
-    H = p["height"]
-    D = p["canopy"]
-    r0 = p["trunk_radius"]
-    density = p["density"]
-    gnarl = 2.0 * p["gnarl"]             # 1.0 at the default setting
-    fluting = p["fluting"]
-    root_length = p["root_length"]
-    bole = min(p["bole"], 0.6 * H)
-    top = 0.78 * H                       # where the trunk dissolves into the top limbs
-    card = D * 0.095                     # foliage card length
-    reach_max = max(D * 0.5 - 0.75 * card, 0.1 * D)
-    sk = Skeleton(Warp(p, top))
-
-    ph1, ph2 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
-
-    def axis(z):
-        t = max(z, 0.0) / top
-        a = 0.35 * r0 * t * gnarl
-        return np.array([math.sin(ph1 + 2.6 * t) * a, math.cos(ph2 + 2.1 * t) * a, z])
-
-    def trunk_r(z):
-        t = min(max(z / top, 0.0), 1.0)
-        return r0 * (0.74 * (1.0 - 0.66 * t ** 1.2) + 0.26 * math.exp(-max(z, 0.0) / (0.05 * H)))
-
-    n_limbs = max(4, round(15 * density))
-
-    def limb_height(i):
-        return lerp(bole, top * 0.97, (i / (n_limbs - 1)) ** 0.85)
-
-    # Trunk strands: each one is a single chain that starts as a root tip, runs up the
-    # outside of the trunk as a flute and then peels away as one of the main limbs.
-    # They leave at different heights, spread over the lower 80% of the limbs.
-    n_strands = min(p["strands"], n_limbs)
-    span = 0.8 * (n_limbs - 1)
-    strand_limbs = sorted({round(k * span / max(n_strands - 1, 1)) for k in range(n_strands)})
-    slots = [k * 2.0 * math.pi / max(len(strand_limbs), 1) for k in range(len(strand_limbs))]
-    rng.shuffle(slots)                   # neighbouring strands should not leave one after another
-    turn = rng.uniform(0, 6.28)
-    strand_az = {i: turn + slot + rng.uniform(-0.2, 0.2) for i, slot in zip(strand_limbs, slots)}
-    last_peel = limb_height(strand_limbs[-1]) if strand_limbs else 0.0
-    strand_scale = min(max(0.42 * math.sqrt(6.0 / max(len(strand_limbs), 1)), 0.3), 0.55)
-
-    def strand_r(z):
-        return trunk_r(z) * strand_scale
-
-    def core_r(z):
-        """The core shrinks behind the strands while they are attached, so they read as flutes."""
-        if not strand_limbs:
-            return trunk_r(z)
-        attached = min(max((last_peel - z) / max(last_peel - bole, 1e-3), 0.0), 1.0)
-        return trunk_r(z) * (1.0 - 0.25 * fluting * attached)
-
-    def flute_point(az, z, phase):
-        a = az + 0.2 * gnarl * math.sin(7.0 * z / top + phase)
-        return axis(z) + np.array([math.cos(a), math.sin(a), 0.0]) * trunk_r(z) * (0.58 + 0.2 * fluting)
-
-    def root(az, end, end_r):
-        """A surface root running in to `end` on the trunk. Returns it tip first, without
-        `end` itself, and adds its side forks to the skeleton."""
-        out = np.array([math.cos(az), math.sin(az), 0.0])
-        side = np.array([-out[1], out[0], 0.0])
-        length = r0 * rng.uniform(1.5, 2.4) * root_length
-        wiggle = rng.uniform(-0.25, 0.25)
-        phase = rng.uniform(0, 6.28)
-        low = -0.12 * r0
-
-        def at(s):
-            pos = end + out * (length * s) + side * (
-                wiggle * length * s * s + math.sin(s * 5.0 + phase) * 0.06 * length * gnarl * s)
-            pos[2] = low + (end[2] - low) * (1.0 - s) ** 1.6
-            return pos, lerp(end_r, 0.07 * r0, s ** 0.7)
-
-        n = 7
-        for k, s in enumerate((3 / n, 5 / n)):       # on the root's own points, so the fork starts buried
-            origin, radius = at(s)
-            sign = 1.0 if (k == 0) == (wiggle > 0) else -1.0
-            d = rot_z(out, sign * math.radians(rng.uniform(30.0, 55.0)))
-            fork_length = length * ((1.0 - s) * rng.uniform(0.7, 1.0) + 0.15)
-            pts, radii = [], []
-            for u in (0.0, 0.35, 0.7, 1.0):
-                pos = origin + d * (fork_length * u)
-                pos[2] = lerp(origin[2], low, u ** 0.6)
-                pts.append(pos)
-                radii.append(radius * 0.55 * (1.0 - u) + 0.03 * r0 * u)
-            sk.branch(pts, radii, 2)
-
-        samples = [at(j / n) for j in range(n, 0, -1)]
-        return [pos for pos, _ in samples], [radius for _, radius in samples]
-
-    def strand_base(az, z0, phase):
-        """The root and flute part of a strand, tip first, stopping just short of height z0."""
-        z_start = min(0.43 * r0, 0.5 * z0) if root_length > 0.0 else -0.25
-        count = max(2, math.ceil((z0 - z_start) / (top / 12)) + 1)
-        zs = [lerp(z_start, z0, k / (count - 1)) for k in range(count - 1)]
-        pts = [flute_point(az, z, phase) for z in zs]
-        radii = [strand_r(z) for z in zs]
-        if root_length > 0.0:
-            root_pts, root_radii = root(az, pts[0], radii[0])
-            pts, radii = root_pts + pts, root_radii + radii
-        return pts, radii
-
-    # Trunk core, ending in a short tapered stub that the top limbs hide.
-    zs = [-0.25] + [top * i / 12 for i in range(13)]
-    pts = [axis(z) for z in zs]
-    radii = [core_r(z) for z in zs]
-    pts.append(axis(top) + np.array([0.0, 0.0, radii[-1] * 0.8]))
-    radii.append(0.02)
-    sk.branch(pts, radii, 0)
-
-    # Without strands the roots attach to the core instead.
-    if not strand_limbs and root_length > 0.0:
-        n_roots = rng.randint(5, 7)
-        for i in range(n_roots):
-            az = i * 2 * math.pi / n_roots + rng.uniform(-0.3, 0.3)
-            end = np.array([math.cos(az) * 0.25 * r0, math.sin(az) * 0.25 * r0, 0.43 * r0])
-            pts, radii = root(az, end, 0.5 * r0)
-            sk.branch(pts + [end], radii + [0.5 * r0], 1)
-
-    def add_card(position, direction, pitch=(5.0, 30.0), yaw=35.0):
-        d = rot_z(horizontal(direction), math.radians(rng.uniform(-yaw, yaw)))
-        a = math.radians(rng.uniform(*pitch))
-        size = card * rng.uniform(0.8, 1.2)
-        pos = position - d * size * 0.25 + UP * rng.uniform(0.0, 0.12 * card)
-        flip = -1.0 if rng.random() < 0.5 else 1.0
-        sk.leaf(pos, d * math.cos(a) + UP * math.sin(a), (size * flip, size, size),
-                roll=math.radians(rng.uniform(-18.0, 18.0)))
-
-    for i in range(n_limbs):
-        t = i / (n_limbs - 1)
-        z0 = limb_height(i)
-        strand = i in strand_az
-        z_pad = lerp(bole + 0.07 * H, H - 0.75 * card, t)       # height of this limb's pad
-        az = strand_az[i] if strand else i * GOLDEN_ANGLE + rng.uniform(-0.35, 0.35)
-        reach = reach_max * lerp(1.0, 0.5, t ** 1.6) * (1.0 if i == 0 else rng.uniform(0.86, 1.0))
-        rise = max(z_pad - z0, 0.0)
-        out = np.array([math.cos(az), math.sin(az), 0.0])
-        side = np.array([-out[1], out[0], 0.0])
-        phase = rng.uniform(0, 6.28)
-        if strand:
-            base = flute_point(az, z0, phase)
-            reach -= float(np.linalg.norm((base - axis(z0))[:2]))
-        else:
-            base = axis(z0)             # on the trunk axis: the swollen base stays inside the bark
-        sway = reach * rng.uniform(0.03, 0.07) * gnarl
-        base_r = trunk_r(z0) * lerp(0.42, 0.6, t)
-
-        # Limb: leaves the trunk angled up, then flattens out; low limbs sag at the tip.
-        n = 11
-        limb, limb_r = [], []
-        for j in range(n + 1):
-            s = j / n
-            ease = 1.0 - (1.0 - min(s / 0.6, 1.0)) ** 2
-            pos = base + out * (reach * s) + side * (math.sin(s * 4.7 + phase) * sway * s)
-            pos[2] = z0 + rise * ease - 0.08 * p["limb_droop"] * reach * s * s * (1.0 - t) \
-                + math.sin(s * 9.0 + phase) * 0.012 * reach * s * gnarl
-            limb.append(pos)
-            # The base swells (flare) so the limb widens into the trunk instead of
-            # leaving it as a cut cylinder.
-            swell = 1.0 + 1.1 * p["flare"] * max(1.0 - s / 0.3, 0.0) ** 2
-            limb_r.append(base_r * (0.92 * (1.0 - s) ** 0.9 + 0.08) * swell)
-        if strand:
-            pts, radii = strand_base(az, z0, phase)
-            joint = len(pts)
-            chain, chain_r = smooth_joint(pts + limb, radii + limb_r, joint)
-            limb, limb_r = chain[joint:], chain_r[joint:]
-            sk.branch(chain, chain_r, 0)
-        else:
-            sk.branch(limb, limb_r, 1)
-
-        def limb_at(s):
-            f = min(max(s, 0.0), 1.0) * n
-            k = min(int(f), n - 1)
-            return (limb[k] + (limb[k + 1] - limb[k]) * (f - k),
-                    horizontal(limb[k + 1] - limb[k]),
-                    lerp(limb_r[k], limb_r[k + 1], f - k))
-
-        # Foliage sitting on the outer limb itself.
-        for s in (0.5, 0.62, 0.74, 0.86, 1.0):
-            pos, tangent, _ = limb_at(s)
-            add_card(pos, tangent, yaw=45.0)
-
-        # Secondary branches fan out sideways in the limb's plane to shape the pad.
-        n_sec = max(3, round(lerp(9, 6, t) * math.sqrt(density)))
-        for k in range(n_sec):
-            s = lerp(0.22, 0.95, (k + rng.uniform(0.2, 0.8)) / n_sec)
-            sign = 1.0 if (k + i) % 2 == 0 else -1.0
-            origin, tangent, parent_r = limb_at(s)
-            angle = sign * math.radians(rng.uniform(45.0, 75.0))
-            length = reach * lerp(0.5, 0.2, (s - 0.22) / 0.73) * rng.uniform(0.8, 1.15)
-            steps = 5
-            pos = origin.copy()
-            lift = 1.0 + 0.35 * p["flare"]
-            sec, sec_r, sec_dir = [pos.copy()], [(parent_r * 0.55 + 0.012) * lift], []
-            for j in range(steps):
-                u = (j + 1) / steps
-                d = rot_z(tangent, angle * (1.0 - 0.35 * u))
-                pos = pos + d * (length / steps) + UP * (0.03 * length / steps)
-                sec.append(pos.copy())
-                sec_r.append(parent_r * 0.55 * (1.0 - u) ** 0.8 * (1.0 + 0.35 * p["flare"] * (1.0 - u) ** 2)
-                             + 0.012)
-                sec_dir.append(d)
-            sk.branch(sec, sec_r, 2)
-
-            for j in (2, 3, 5):
-                add_card(sec[j], sec_dir[j - 1])
-                add_card(sec[j], sec_dir[j - 1], pitch=(15.0, 40.0), yaw=60.0)
-
-            # Twigs with upward-tilted sprays give the pad its thickness.
-            for j in (2, 4):
-                d = rot_z(sec_dir[j - 1], math.radians(rng.uniform(-70.0, 70.0)))
-                a = math.radians(rng.uniform(20.0, 45.0))
-                d3 = d * math.cos(a) + UP * math.sin(a)
-                twig_len = length * rng.uniform(0.25, 0.38)
-                twig = [sec[j], sec[j] + d3 * twig_len * 0.5, sec[j] + d3 * twig_len]
-                sk.branch(twig, [0.022, 0.014, 0.008], 3)
-                add_card(twig[2], d, pitch=(20.0, 45.0), yaw=50.0)
-    return sk
 
 
 # ----------------------------------------------------------------------------

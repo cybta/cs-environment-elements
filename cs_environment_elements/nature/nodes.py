@@ -30,7 +30,7 @@ import math
 import bpy
 
 GROUP_NAME = "TreeGen_Tree"
-VERSION = 13
+VERSION = 14
 
 BASE_LEAF_FRACTION = 0.7          # share of foliage anchors used at natural quality
 LOD_SIDES = (1.0, 0.6, 0.4)       # tube sides multiplier per LOD
@@ -159,6 +159,50 @@ def _interface(group):
     add("Leaves", "NodeSocketBool", True).description = "Add the foliage cards"
 
 
+def _follow_rig(b, mesh):
+    """A tree bent by its shape splines (rig.py): the armature has moved every point, but a
+    leaf's rotation and the points pruned cards move to (root, root2) are attributes it leaves
+    alone. Each leaf has two helper points (aim_i, up_i: its card's +Y and +Z ends) and the
+    indices of its twig's first points (root_i, root2_i): read them back where they are now.
+    Trees without a rig have none of these attributes and pass through unchanged."""
+    position = b.node("GeometryNodeInputPosition").outputs[0]
+    exists = b.node("GeometryNodeInputNamedAttribute", "aim_i", data_type="INT")
+    exists.inputs["Name"].default_value = "aim_i"
+    leaf = b.math("MINIMUM", b.named("leaf", "BOOLEAN"), exists.outputs["Exists"])
+
+    def at(index_name):
+        sample = b.node("GeometryNodeSampleIndex", "Where " + index_name, data_type="FLOAT_VECTOR",
+                        domain="POINT")
+        b.links.new(mesh, sample.inputs["Geometry"])
+        b.links.new(position, sample.inputs["Value"])
+        b.links.new(b.named(index_name, "INT"), sample.inputs["Index"])
+        return sample.outputs[0]
+
+    def towards(index_name):
+        node = b.node("ShaderNodeVectorMath", operation="SUBTRACT")
+        b.links.new(at(index_name), node.inputs[0])
+        b.links.new(position, node.inputs[1])
+        return node.outputs[0]
+
+    axes = b.node("FunctionNodeAxesToRotation", "Card Axes", primary_axis="Y", secondary_axis="Z")
+    b.links.new(towards("aim_i"), axes.inputs["Primary Axis"])
+    b.links.new(towards("up_i"), axes.inputs["Secondary Axis"])
+    euler = b.node("FunctionNodeRotationToEuler")
+    b.links.new(axes.outputs[0], euler.inputs[0])
+    for name, value, selection in (
+            ("rot", euler.outputs[0], leaf),
+            ("root", at("root_i"), b.math("MINIMUM", leaf, b.math("GREATER_THAN", b.named("root_i", "INT"), -0.5))),
+            ("root2", at("root2_i"), b.math("MINIMUM", leaf, b.math("GREATER_THAN", b.named("root2_i", "INT"), -0.5)))):
+        store = b.node("GeometryNodeStoreNamedAttribute", "Follow Rig: " + name, data_type="FLOAT_VECTOR",
+                       domain="POINT")
+        store.inputs["Name"].default_value = name
+        b.links.new(mesh, store.inputs["Geometry"])
+        b.links.new(selection, store.inputs["Selection"])
+        b.links.new(value, _value_input(store))
+        mesh = store.outputs["Geometry"]
+    return mesh
+
+
 def _build(group):
     b = _Builder(group)
     _interface(group)
@@ -178,7 +222,7 @@ def _build(group):
     # Foliage instances made by a modifier above this one are passed through untouched.
     parts = b.node("GeometryNodeSeparateComponents", "Skeleton / Incoming Foliage")
     b.links.new(gin["Geometry"], parts.inputs["Geometry"])
-    skeleton = parts.outputs["Mesh"]
+    skeleton = _follow_rig(b, parts.outputs["Mesh"])
     split = b.node("GeometryNodeSeparateGeometry", "Split Leaves / Skeleton", domain="POINT")
     b.links.new(skeleton, split.inputs["Geometry"])
     b.links.new(b.named("leaf", "BOOLEAN"), split.inputs["Selection"])
