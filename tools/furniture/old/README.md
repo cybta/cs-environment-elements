@@ -30,6 +30,13 @@ materials are created by `ensure_material()` in `bentwood_lib.py`:
 | `build_swing_set.py` | Builds `SwingSet` (3.56 m A-frame, beam at 2.3 m) and children `Swing_1..3`, each with its origin on the beam. Swing them about local X. Real chain links make about 4.7k tris per swing; `CHAIN_LINKS = False` uses plain rods instead. |
 | `make_playground_set.py` | Runs the five playground scripts and saves `playground_*.blend`, `old_playground_set.blend` and `render/old_playground_set_render.png`. Headless: `blender -b --python make_playground_set.py`. |
 | `optimize_for_game.py` | Cleans the active mesh for the game: welds caps, fills holes, reduces triangles, re-unwraps with the grain aligned. |
+| `room_kit.py` | Mesh kit for the code-built room pieces: `Piece` (boxes, cylinders, spheres, cushions, sheets) with box-projected UVs in metres along the grain, plus the shared materials (`OldWornWood`, `DarkSteel`, `GalvSteel`, `C_*`...) taken from the open file or made from the add-on's own pictures. |
+| `room_textures.py` | Generates the bedding and decor pictures in `interior/assets/old/textures`: patchwork quilt, worn linen, rag rug, a small landscape painting. |
+| `room_pieces.py` | Old bedroom and storage pieces: wooden bed with bedding, wardrobe, chest of drawers, nightstand, desk, bookshelf with books, trunk, suitcases, cardboard boxes, oval or rectangular rag rug, rolled rug, framed picture. `paint=(r, g, b, peel)` gives a painted, peeling finish. `bed_broken` is the bare frame, snapped and broken. |
+| `kitchen_pieces.py` | Old kitchen units in worn wood: `base_unit` (drawers, doors, or a drawer over a door, with a scrubbed-board worktop), `sink_unit` (Belfast sink and brass pillar taps), `wall_cupboard` (origin at the back-bottom-centre), `pantry` (tall larder). `sink_unit(split=True)` gives the cabinet and the basin (sink, plug, taps) as two meshes. |
+| `appliance_dirt.py` | Bakes dirt into a copy of the fridge or stove: grime in the crevices, streaks, dust, grease, rust and chips, saved as colour and roughness pictures. |
+| `sink_dirt.py` | A dirt recipe for `appliance_dirt.make_dirty(net=...)`: an old Belfast sink (ivory glaze, grime, rust and tea stains round the plug and under the spouts, crazing, chipped rim) and its brass taps (tarnish, verdigris, limescale), with a baked metallic map. Needs the basin as its own object: `kitchen_pieces.sink_unit(split=True)`. |
+| `make_room_set.py` | Saves all of the above as the interior catalog's assets (`interior/assets/old/*_old.blend`), plus the dirty fridge and stove (copied from cottage-timber-4) and the short-cord pendant lamp. Headless: `blender -b --factory-startup --python make_room_set.py`; `ONLY=kitchen_units_old` rebuilds just one. |
 
 ## Running
 

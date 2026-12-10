@@ -147,7 +147,16 @@ New pieces: the user will provide them after the merge.
       kitchen sink, wash basin, toilet, shower head, radiator
 - [x] Workshop (no style): workbench, workshop desk
 - [x] Tested headless: all 32 pieces + 6 playground props placed, sizes right, no missing textures
-- [ ] Gaps to fill: Old bed / bathroom / heating; New lighting; New kitchen appliances
+- [ ] Gaps to fill: Old bathroom / heating; New lighting; New kitchen appliances
+- [x] Old room pieces built in code (2026-12-08, cottage-timber-4), now catalog items: `tools/furniture/old/`
+      room_kit.py (mesh kit + shared materials), room_textures.py (quilt, linen, rag rug, painting), room_pieces.py
+      (bed + bedding, wardrobe, chest of drawers, nightstand, trunk, suitcases, boxes, bookshelf, desk, rugs, picture),
+      kitchen_pieces.py (worn-wood base units with worktop, Belfast sink unit, wall cupboard, larder), appliance_dirt.py
+      (baked dirt on the fridge / stove). make_room_set.py saves them all into `interior/assets/old/*_old.blend` (+ the
+      dirty fridge / stove and the short-cord pendant lamp); catalog kinds STORAGE and DECOR added (at the end of
+      KINDS). Tested headless: 28 pieces / variants placed, sizes right, no missing textures. library.py now also
+      shares OldWornWood / DarkSteel / GalvSteel / BrassOld / OldCeramic / GarageCardboard by name on append
+      Kitchen sink unit = cabinet + `_basin` child; a dirty variant baked by sink_dirt.py (metallic map too)
 - [ ] Furniture LODs (pieces are 1k-34k tris; pillow 34k is heavy)
 - [ ] More new pieces when the user sends them
 - [ ] More: bed, wardrobe, shelves, desk, TV unit; kitchen counters + sink; bathroom

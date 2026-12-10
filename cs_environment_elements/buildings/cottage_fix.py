@@ -5,6 +5,11 @@ with the posts' outer faces. Flush faces share a plane, so the renderer can't te
 rim flicker through the foot of every post (z-fighting, Blender's viewport and the game alike). set_back_veranda
 moves those deck / rim faces JOIST_SET_BACK behind the posts, only where they still meet a post face, and rebuilds
 the cottage's LODs from the fixed parts (lod.build takes the paint from the root, so hand-tuned colours stay).
+
+Inner doors: cottages built before 2026-12-09 have C_cottage_lining_v on their inside door leaves (boards turned
+upright by the material's Mapping node, which Godot's glTF import drops: the boards lay across in the game).
+upright_inner_doors gives them the plain lining and turns their UVs instead (grain.align_object), so the boards
+stand upright in Blender and in the game alike. Interior only, so the LODs (no interior) are not touched.
 """
 
 import bpy
@@ -12,7 +17,7 @@ from bpy.props import BoolProperty
 from bpy.types import Operator
 from mathutils import Vector
 
-from . import lod
+from . import grain, lod
 from .cottage import JOIST_SET_BACK
 from .paint_edit import root_of
 
@@ -53,6 +58,23 @@ def set_back_veranda(root, rebuild_lods=True):
     return moved
 
 
+def upright_inner_doors(root):
+    """Inside door leaves: C_cottage_lining_v -> C_cottage_lining with the UVs turned -> faces turned (0: none)."""
+    lining = None
+    turned = 0
+    for ob in root.children_recursive:
+        if ob.type != "MESH" or ob.get("lod", 0) or grain.DOORS not in ob.name:
+            continue
+        for i, m in enumerate(ob.data.materials):
+            if m is not None and m.name == "C_cottage_lining_v":
+                if lining is None:
+                    from ..core import neighborhood_materials as nm
+                    lining = nm.ensure("C_cottage_lining")
+                ob.data.materials[i] = lining
+        turned += grain.align_object(ob)
+    return turned
+
+
 def cottage_roots(context, everything):
     obs = context.scene.objects if everything else context.selected_objects
     roots = {root_of(o) for o in obs}
@@ -78,7 +100,26 @@ class CSENV_OT_fix_porch(Operator):
         return {"FINISHED"}
 
 
-classes = (CSENV_OT_fix_porch,)
+class CSENV_OT_upright_doors(Operator):
+    bl_idname = "csenv.upright_doors"
+    bl_label = "Upright Inner Doors"
+    bl_description = ("Inside doors: the plain lining with the UVs turned so the boards stand upright (the old "
+                      "'_v' material's turn is lost in the game)")
+    bl_options = {"REGISTER", "UNDO"}
+
+    everything: BoolProperty(name="All", default=False, description="Every cottage in the scene")
+
+    def execute(self, context):
+        roots = cottage_roots(context, self.everything)
+        if not roots:
+            self.report({"WARNING"}, "Select a cottage (or use All)")
+            return {"CANCELLED"}
+        done = sum(bool(upright_inner_doors(r)) for r in roots)
+        self.report({"INFO"}, f"{done} of {len(roots)} cottage(s) fixed" + ("" if done else " (all fine already)"))
+        return {"FINISHED"}
+
+
+classes = (CSENV_OT_fix_porch, CSENV_OT_upright_doors)
 
 
 def register():

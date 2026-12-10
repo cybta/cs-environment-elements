@@ -152,12 +152,16 @@ def _drop(coll):
         bpy.data.collections.remove(c)
 
 
+_SHARED_NAMES = {"OldWornWood", "DarkSteel", "GalvSteel", "BrassOld", "OldCeramic", "GarageCardboard"}
+
+
 def _share_scene_materials(new):
     """The scene materials (C_*, core/neighborhood_materials) are shared by name: a prop appended into a file that
-    already has e.g. C_villa_trim uses that one, not its own C_villa_trim.001 (one material in the game export)."""
+    already has e.g. C_villa_trim uses that one, not its own C_villa_trim.001 (one material in the game export). So are
+    the old furniture's common ones (_SHARED_NAMES: every old piece's wood, iron, brass...)."""
     for m in new:
         base, dot, num = m.name.rpartition(".")
-        if not (dot and num.isdigit() and base.startswith(("C_", "Nature_"))):
+        if not (dot and num.isdigit() and (base.startswith(("C_", "Nature_")) or base in _SHARED_NAMES)):
             continue
         keep = bpy.data.materials.get(base)
         if keep is not None and keep not in new:

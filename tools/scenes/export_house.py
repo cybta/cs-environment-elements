@@ -4,7 +4,8 @@
 
 The building is at the origin in its file; the game places it (placements.json from export_env.py). What the old
 whole-quarter exports did per building, here for one: the walls' inside lining split off (<walls>_Inside), every
-LOD0 part merged into <root>_Exterior / _Inside / _Glass with the front door kept apart (the game's door rule),
+LOD0 part merged into <root>_Exterior / _Inside / _Glass with the front door kept apart (the game's door rule; a
+cottage also keeps <root>_Stair and one <root>_<floor>_InnerDoors_N per inner door apart: Godot's ValleyHouse),
 cottages' veranda decks set back from the posts, LOD2 / LOD3 baked to one material each (lod_bake), Bump nodes
 skipped (glTF has none), the cottages' paint in the active colour layer. The yard props in the file (the collection
 "<name> Yard") go along as their own top nodes, with the LODs of those that have any, without path curves, trees, bushes and rocks. Written as glTF SEPARATE: <out>.gltf + .bin, the pictures in the
@@ -145,8 +146,9 @@ for o in [root] + list(root.children_recursive) + props + [c for p in props for 
         show(o)
 
 if COTTAGE:   # built before cottage.JOIST_SET_BACK: deck edge + rim joists flush with the porch posts (flicker)
-    from cs_environment_elements.buildings.cottage_fix import set_back_veranda   # noqa: E402
+    from cs_environment_elements.buildings.cottage_fix import set_back_veranda, upright_inner_doors   # noqa: E402
     set_back_veranda(root)
+    upright_inner_doors(root)   # built before 2026-12-09: the "_v" material's turn is lost in Godot (boards across)
 
 # ---------------------------------------------------------------- walls: facade + inside lining
 for o in list(root.children):
@@ -189,9 +191,81 @@ for o in list(root.children):
         bm.to_mesh(ob.data)
         bm.free()
 
+# ---------------------------------------------------------------- a cottage's inner doors: one object per door
+# The game hangs each door on its hinge (Godot ValleyHouse, user 2026-12-08: "all of the doors of the house openable"), so
+# <root>_<floor>_InnerDoors becomes <root>_<floor>_InnerDoors_1, _2...: its loose parts grouped by touching boxes (a leaf
+# and its handle are one door). Still interior parts by name ("InnerDoors"), kept out of the merge below.
+def split_doors(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    seen, isles = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, isle = [f], []
+        seen.add(f.index)
+        while stack:
+            x = stack.pop()
+            isle.append(x.index)
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y.index not in seen:
+                        seen.add(y.index)
+                        stack.append(y)
+        vs = [v.co for i in isle for v in bm.faces[i].verts]
+        isles.append([isle, [min(v[k] for v in vs) for k in range(3)], [max(v[k] for v in vs) for k in range(3)]])
+    bm.free()
+    doors = []                       # [faces, lo, hi], merged while any two boxes touch (2 cm)
+    for isle in isles:
+        doors.append(isle)
+        merged = True
+        while merged:
+            merged = False
+            a = doors[-1]
+            for b in doors[:-1]:
+                if all(a[1][k] <= b[2][k] + 0.02 and b[1][k] <= a[2][k] + 0.02 for k in range(3)):
+                    doors.remove(b)
+                    a[0] += b[0]
+                    a[1] = [min(a[1][k], b[1][k]) for k in range(3)]
+                    a[2] = [max(a[2][k], b[2][k]) for k in range(3)]
+                    merged = True
+                    break
+    if len(doors) < 2:
+        o.name = o.data.name = o.name + "_1"
+        return
+    doors.sort(key=lambda d: (round(d[1][0], 1), round(d[1][1], 1)))
+    for n, (faces, _lo, _hi) in enumerate(doors, 1):
+        cp = o.copy()
+        cp.data = o.data.copy()
+        cp.name = cp.data.name = "%s_%d" % (o.name, n)
+        for c in o.users_collection:
+            c.objects.link(cp)
+        keep = set(faces)
+        bm = bmesh.new()
+        bm.from_mesh(cp.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
+        bm.to_mesh(cp.data)
+        bm.free()
+    bpy.data.objects.remove(o)
+
+
+if COTTAGE:
+    for o in list(root.children):
+        if o.type == "MESH" and not o.get("lod", 0) and o.name.endswith("InnerDoors") and o.data.polygons:
+            split_doors(o)
+
+# a shopping row opened for play (shop_play.PLAY: east-shops-1-3, Sam's cafe + Jennifer's office): its street door
+# leaves -> <root>_GF_FrontDoor_N, its wooden doors -> <root>_<floor>_InnerDoors_N (Godot's ValleyHouse swings them)
+import shop_play   # noqa: E402
+PLAY_SHOP = shop_play.prepare(root, split_doors)
+
+
 # ---------------------------------------------------------------- LOD0 merged
 def group_of(sfx):
     if COTTAGE:      # as export_old_neighborhood.py did: every floor inside
+        if sfx.startswith("_Stair"):   # treads, stringers, newels, rails, balusters: <root>_Stair (the game's stair ramp)
+            return "Stair"
         return "Inside" if any(k in sfx for k in INTERIOR) else "Glass" if sfx.endswith("Glass") else "Exterior"
     if sfx.startswith("_GF_") and sfx.endswith("_Floor"):
         return "Exterior"    # the ground-floor slabs always drawn (2026-12-03): hidden, every gap under a door / pane showed the dirt below
@@ -200,12 +274,12 @@ def group_of(sfx):
     return "Glass" if sfx.endswith("Glass") else "Exterior"
 
 
-groups = {"Exterior": [], "Inside": [], "Glass": []}
+groups = {"Exterior": [], "Inside": [], "Glass": [], "Stair": []}
 for o in root.children:
     if o.type != "MESH" or o.get("lod", 0):
         continue
     sfx = o.name[len(root.name):]
-    if any(sfx == k or sfx.endswith(k) for k in FRONT_DOOR):
+    if any(sfx == k or sfx.endswith(k) for k in FRONT_DOOR) or ((COTTAGE or PLAY_SHOP) and "InnerDoors_" in sfx)             or (PLAY_SHOP and "_FrontDoor_" in sfx):
         continue
     groups[group_of(sfx)].append(o)
 parts = 0

@@ -194,6 +194,9 @@ class CSENV_PT_selected_paint(Panel):
             row = layout.row(align=True)
             row.operator("csenv.fix_porch", icon="MODIFIER").everything = False
             row.operator("csenv.fix_porch", text="All").everything = True
+            row = layout.row(align=True)             # inside doors' boards upright in the game too
+            row.operator("csenv.upright_doors", icon="MODIFIER").everything = False
+            row.operator("csenv.upright_doors", text="All").everything = True
 
 
 classes = (CSENV_PaintEdit, CSENV_OT_paint_to_selected, CSENV_PT_selected_paint)

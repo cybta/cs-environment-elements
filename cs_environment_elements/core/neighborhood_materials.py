@@ -696,7 +696,7 @@ def cottage_palette(roof="RANDOM", seed=0, bath_tiles=True):
         "soffit": lining,
         "soffit_out": ensure("C_cottage_wood"),
         "door": ensure("C_cottage_logs_v"),            # the front door: the siding, boards upright
-        "door_in": ensure("C_cottage_lining_v"),       # inside doors: the lining, boards upright
+        "door_in": lining,       # inside doors: the lining, boards upright by their UVs (grain.align, not "_v")
         "glass": ensure("C_window_glass"),
         "stair": lining,
         "stair_v": ensure("C_cottage_lining_v"),
